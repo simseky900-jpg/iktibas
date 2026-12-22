@@ -141,14 +141,16 @@ select.cip option{background:var(--zemin);color:var(--yazi)}
 ::view-transition-group(kapak){animation-duration:.45s;animation-timing-function:cubic-bezier(.32,.72,0,1)}
 h2.bolum{font:500 1.75rem/1.2 var(--serif);letter-spacing:-.025em;margin:36px 0 6px}
 
-/* Sözlük: üstte bordo ciltli lügat ve günün kelimesi, altta kitabının renginde kartlar */
-.lugat{margin:0 -16px 14px;padding:calc(env(safe-area-inset-top) + 16px) 20px 0;color:#fff;color-scheme:dark;border-radius:0 0 40px 40px;overflow:hidden}
+/* Sözlük: üstte kitabının cildiyle günün kelimesi, altta kitabının renginde kartlar */
+.lugat{margin:0 -16px 14px;padding:calc(env(safe-area-inset-top) + 16px) 20px 0;color:var(--on,#fff);color-scheme:dark;border-radius:0 0 40px 40px;overflow:hidden}
+.lugat.c-ebru::after{content:"";position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--k) 68%,transparent)}
 .lugat .cerceve{inset:calc(env(safe-area-inset-top) + 74px) 12px 14px;opacity:.95}
-.gun{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:314px;padding:26px 34px 34px;text-align:center;border-radius:20px}
+.gun{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:330px;padding:14px 34px 52px;text-align:center;border-radius:20px}
 .gun b{font:500 2.25rem/1.15 var(--serif);letter-spacing:-.03em;overflow-wrap:anywhere;text-wrap:balance}
-.gun .an{margin-top:8px;max-width:26em;font-size:1.0625rem;line-height:1.45;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-.gun .ar{font-size:6.25rem}
-.ar.altin{line-height:1.45;padding:0 .2em;background:linear-gradient(165deg,#fdf0c0 12%,#e6c363 42%,#d0a23a 58%,#f5dd92 82%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gun .an{margin-top:8px;max-width:min(26em,100% - 44px);text-wrap:balance;font-size:1.0625rem;line-height:1.45;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.gun .ar{font-size:min(6.25rem,26.6vw)}
+.ar.altin{line-height:1.45;padding:0 .2em;background:linear-gradient(165deg,#fdf0c0 12%,#e6c363 42%,#dfb550 58%,#f5dd92 82%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 1px 5px rgb(0 0 0/.35))}
+.duzluk .ar.altin{background:none;color:var(--on);filter:none}
 .sozluk.ariyor .lugat,.sozluk.ariyor .harfS{display:none}
 .sozluk.ariyor{padding-top:calc(env(safe-area-inset-top) + 18px)}
 .harfS{display:flex;overflow-x:auto;scrollbar-width:none;margin:6px -16px 0;padding:0 10px}
@@ -278,9 +280,12 @@ dialog.duzluk{color:var(--on)}
 .kelimeS .cerceve{opacity:.9;bottom:calc(env(safe-area-inset-bottom) + 16px)}
 .kelimeS.altli .cerceve{bottom:calc(env(safe-area-inset-bottom) + 116px)}
 .kelimeS.dolu .cerceve{opacity:.5}
+.kelimeS .sZemin.c-ebru:not(.fotolu)::after{background:color-mix(in srgb,var(--k) 76%,transparent)}
+.kelimeS:not(.cerceveli) .sGov{padding:24px}
+.kelimeS.duzluk .sZemin.c-deri::after{background:color-mix(in srgb,var(--kz) 62%,transparent)}
 .kelimeS .sGov{margin-bottom:12px}
 .kBas{text-align:center;margin-bottom:22px}
-.kBas .ar{display:block;font-size:6rem}.kBas .ar.uzunAr{font-size:3.25rem}
+.kBas .ar{display:block;font-size:min(6rem,25.6vw)}.kBas .ar.uzunAr{font-size:min(3.25rem,14vw)}
 .kBas h3{font:500 2.75rem/1.1 var(--serif);letter-spacing:-.035em;overflow-wrap:anywhere}
 .kBas p{margin-top:8px;line-height:1.45}
 .kelimeS .secim{margin-bottom:18px;background:rgb(0 0 0/.28)}
@@ -290,6 +295,9 @@ dialog.duzluk{color:var(--on)}
 .kelimeS .orta>p{line-height:1.5;white-space:pre-line}.kelimeS .yok{text-align:center}
 .kelimeS .islem{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
 .kelimeS .btn{min-height:46px;padding:0 18px;background:rgb(0 0 0/.28);color:#fff}
+.duzluk.kelimeS .orta h4{color:var(--on)}
+.duzluk.kelimeS .orta .secim,.duzluk.kelimeS .orta .btn{background:var(--dz);color:var(--on)}
+.duzluk.kelimeS .orta .secim [aria-pressed=true]{background:var(--dz2);box-shadow:none}
 .gectigi{display:flex;align-items:center;gap:14px;width:100%;min-height:80px;text-align:left;border-radius:14px}
 .gectigi .minik.kapak{width:58px}.gectigi .minik .etiket{width:80%}
 .gectigi q{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font:400 1.0625rem/1.4 var(--serif);white-space:pre-line}
