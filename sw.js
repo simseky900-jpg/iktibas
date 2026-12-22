@@ -1,9 +1,9 @@
 /* İnternetsiz çalışma. Uygulama dosyaları: önce ağ, yoksa önbellek.
    Metin okuyucu (vendor/ocr, yaklaşık 6 MB) ilk fotoğrafta iner, sonra hep önbellekten gelir.
    Dosyalar değişince SURUM'ü, okuyucu değişince OKUYUCU'yu artırın. */
-const SURUM = 'iktibas-v7', OKUYUCU = 'iktibas-ocr-v1', EBRU = 'iktibas-ebru-v2';
+const SURUM = 'iktibas-v8', OKUYUCU = 'iktibas-ocr-v1', EBRU = 'iktibas-ebru-v2';
 const DOSYALAR = ['./', 'index.html', 'gizlilik.html', 'manifest.webmanifest', 'css/style.css',
-  'js/main.js', 'js/depo.js', 'js/sozluk.js', 'js/oku.js', 'js/kapak.js', 'js/foto.js', 'js/renk.js', 'js/bordur.js', 'js/tasarim.js', 'js/ebru-isci.js', 'js/cam.js',
+  'js/main.js', 'js/depo.js', 'js/sozluk.js', 'js/oku.js', 'js/kapak.js', 'js/foto.js', 'js/renk.js', 'js/bordur.js', 'js/tasarim.js', 'js/gorsel.js', 'js/ebru-isci.js', 'js/cam.js',
   'fonts/Literata-latin.woff2', 'fonts/Literata-latin-ext.woff2', 'fonts/InstrumentSans-latin.woff2', 'fonts/InstrumentSans-latin-ext.woff2', 'fonts/Amiri-400-arabic.woff2',
   'icons/icon-180.png', 'icons/icon-192.png'];
 

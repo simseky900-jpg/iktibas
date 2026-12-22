@@ -1,24 +1,25 @@
 // Kapak tasarlama ekranı: tür, hazır öneriler, bordür, renkler ve kartela.
 import { BOYA, BOYA_AD, DUZ, DERI, KARTELA, renkAdi, swatch, rastgeleEbru, rastgeleKapak, rastgeleBordur, kontrast, okunur, sec } from './renk.js';
 import { BORDUR } from './bordur.js';
-import { DESEN, duzelt, eb, kapakSinif, bordurAdres, onizle, basili, yaziRengi, yaziZemini } from './kapak.js';
+import { DESEN, duzelt, eb, kapakSinif, bordurAdres, onizle, basili, yaziRengi, yaziZemini, cerceveRengi } from './kapak.js';
 const $ = (s, k = document) => k.querySelector(s);
 const TUR = [['ebru', 'Ebru'], ['duz', 'Düz renk'], ['deri', 'Deri']], ALTIN = '#d4af4a';
 const ayni = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const zeminRengi = k => k.t === 'ebru' ? k.kn : k.z;
+const zeminRengi = k => k.t !== 'ebru' ? k.z : k.y === 'sayfa' ? yaziZemini(k) : k.kn;
 
 export function tasarimGovde() {
   return `<div class="tas"><div class="tasUst"><div id="tKapak"></div><div class="tasTur"><div class="secim" role="group" aria-label="Kapak türü">${TUR.map(([v, a]) => `<button type="button" data-t="${v}">${a}</button>`).join('')}</div><button type="button" class="btn" id="tSurpriz"><svg aria-hidden="true"><use href="#i-zar"/></svg>Şansıma</button></div></div><div id="tAyar"></div></div>`;
 }
-// etiket(h): kapağın üstündeki başlık; dönen: güncel kapak ve değişti mi
+// etiket: kapağın üstündeki başlık; dönen: güncel kapak ve değişti mi.
+// k.y 'sayfa' ise kapak değil, alıntının ya da kelimenin sayfası tasarlanır: sırt, etiket ve kenar şeridi yoktur
 export function tasarimKur(kok, ilk, etiket) {
-  let k = duzelt(ilk), yuva = k.t === 'ebru' ? 1 : 'z';
+  let k = duzelt(ilk), yuva = k.t === 'ebru' ? 1 : 'z'; const sayfa = k.y === 'sayfa';
   const bas = JSON.stringify(k), ust = $('#tKapak', kok), ayar = $('#tAyar', kok);
   const renk = (y = yuva) => y === 'yr' ? yaziRengi(k) : typeof y === 'string' ? k[y] : k.r[y];
   // Ebrunun boyaları ayrı, kapağın üstündekiler ayrı: biri değişince öbürü kıpırdamaz
   const gruplar = () => {
-    const ust = [...(k.b ? [...(k.t === 'ebru' ? [['kn', 'Kenar']] : []), ['br', 'Bordür']] : []), ['yr', 'Yazı'], ...(basili(k) ? [] : [['et', 'Etiket']])];
-    return k.t === 'ebru' ? [['Ebrunun boyaları', [[0, 'Koyu'], [1, 'Ana'], [2, 'Açık'], [3, 'Vurgu'], [4, 'Zemin']]], ['Kenar ve yazı', ust]] : [['', [['z', 'Kapak'], ...ust]]];
+    const ust = [...(k.b ? [...(k.t === 'ebru' && !sayfa ? [['kn', 'Kenar']] : []), ['br', 'Bordür']] : []), ['yr', 'Yazı'], ...(basili(k) || sayfa ? [] : [['et', 'Etiket']])];
+    return k.t === 'ebru' ? [['Ebrunun boyaları', [[0, 'Koyu'], [1, 'Ana'], [2, 'Açık'], [3, 'Vurgu'], [4, 'Zemin']]], [sayfa ? 'Bordür ve yazı' : 'Kenar ve yazı', ust]] : [['', [['z', sayfa ? 'Zemin' : 'Kapak'], ...ust]]];
   };
   const yuvalar = () => gruplar().flatMap(g => g[1]);
   const oneriler = () => k.t === 'ebru'
@@ -28,6 +29,7 @@ export function tasarimKur(kok, ilk, etiket) {
   function kapakCiz() {
     const el = ust.firstElementChild, h = `<div class="${kapakSinif(k)}" ${eb(k)}>${etiket}</div>`;
     const t = document.createElement('div'); t.innerHTML = h; const y = t.firstElementChild;
+    if (sayfa) { y.classList.add('yaprak'); y.style.setProperty('--b', bordurAdres(k.b, cerceveRengi(k), '', k.t === 'deri', 270, 360)); }
     if (el) { // yeni resim gelene dek eskisi durur, kapak boş kalıp yanıp sönmez
       const e = el.style.getPropertyValue('--e'), u = el._url; el.className = y.className + (k.t === 'duz' || e ? ' serili' : ''); el.style.cssText = y.style.cssText; el.dataset.e = y.dataset.e;
       if (k.t !== 'duz' && e.startsWith('url')) el.style.setProperty('--e', e); el._url = u;
@@ -40,8 +42,8 @@ export function tasarimKur(kok, ilk, etiket) {
     kok.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === k.t));
     ayar.innerHTML = `${k.t === 'ebru' ? `<div class="tBas"><h3>Desen</h3><button type="button" class="duz" id="tYeni"><svg aria-hidden="true"><use href="#i-dondur"/></svg>Yeniden at</button></div><div class="serit">${DESEN.map(([d, a]) => `<button type="button" class="cip" data-desen="${d}" aria-pressed="${k.d === d}">${a}</button>`).join('')}</div>` : ''}
 <div class="tBas"><h3>${k.t === 'ebru' ? 'Boya takımları' : k.t === 'duz' ? 'Canlı öneriler' : 'Deri önerileri'}</h3></div><div class="serit">${oneriler()}</div>
-<div class="tBas"><h3>Bordür</h3></div><div class="serit">${BORDUR.map((a, i) => { const z = zeminRengi(k); return `<button type="button" class="onr" data-b="${i}" aria-pressed="${k.b === i}"><i style="background:${bordurAdres(i, okunur(k.br, z, 2.2), '', false)} center/100% 100%,${z}"></i><span>${a}</span></button>`; }).join('')}</div>
-${k.t === 'ebru' ? '' : `<div class="tBas"><h3>Başlık</h3></div><div class="secim iki" role="group" aria-label="Başlık">${[['baski', 'Kapağa basılı'], ['etiket', 'Kâğıt etiket']].map(([v, a]) => `<button type="button" data-y="${v}" aria-pressed="${k.y === v}">${a}</button>`).join('')}</div>`}
+<div class="tBas"><h3>Bordür</h3></div><div class="serit">${BORDUR.map((a, i) => { const z = zeminRengi(k); return `<button type="button" class="onr" data-b="${i}" aria-pressed="${k.b === i}"><i style="background:${bordurAdres(i, okunur(k.br, z, 1.4), '', false)} center/100% 100%,${z}"></i><span>${a}</span></button>`; }).join('')}</div>
+${k.t === 'ebru' || sayfa ? '' : `<div class="tBas"><h3>Başlık</h3></div><div class="secim iki" role="group" aria-label="Başlık">${[['baski', 'Kapağa basılı'], ['etiket', 'Kâğıt etiket']].map(([v, a]) => `<button type="button" data-y="${v}" aria-pressed="${k.y === v}">${a}</button>`).join('')}</div>`}
 <div class="tBas"><h3>Renkler</h3><button type="button" class="duz" id="tRast"><svg aria-hidden="true"><use href="#i-zar"/></svg>Rastgele</button></div>
 ${gruplar().map(([ad, L]) => `${ad ? `<h4 class="yuvaAd">${ad}</h4>` : ''}<div class="yuvalar" role="group" aria-label="${ad || 'Hangi renk değişsin'}">${L.map(([y, a]) => `<button type="button" data-yuva="${y}" aria-pressed="${yuva === y}"><i style="background:${swatch(renk(y))}"></i><span>${a}</span></button>`).join('')}</div>`).join('')}
 <div class="kartela">${KARTELA.map(([ad, l]) => `<h4>${ad}</h4><div>${l.map(([a, h]) => `<button type="button" data-renk="${h}" aria-label="${a}" title="${a}" aria-pressed="${renk() === h}" style="background:${swatch(h)};--t:${okunur(h, h, 4)}"></button>`).join('')}${ad === 'Yaldız ve kâğıt' ? `<label class="kendi" title="Kendi rengin"><input type="color" value="${renk()}" aria-label="Kendi rengin"></label>` : ''}</div>`).join('')}</div><p class="ipucu" aria-live="polite">${yuvalar().find(x => x[0] === yuva)[1]} rengi: <b>${renkAdi(renk())}</b>${yuva === 'yr' && kontrast(renk(), yaziZemini(k)) < 3 ? '. Bu renk zeminde zor okunuyor.' : ''}</p>${yuva === 'yr' && k.yr ? '<button type="button" class="duz" id="tOto">Yazı rengini kendi seçsin</button>' : ''}`;

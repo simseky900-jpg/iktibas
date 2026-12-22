@@ -131,6 +131,10 @@ select.cip option{background:var(--zemin);color:var(--yazi)}
 .kbas{margin:0 -16px 22px;padding:calc(env(safe-area-inset-top) + 16px) 16px 30px;border-radius:0 0 40px 40px;color:#fff;overflow:clip;color-scheme:dark}
 .kbas::before{inset:-40px!important;filter:blur(26px) saturate(1.2)}
 .kbas::after{content:"";position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--k) 70%,transparent)}
+/* Düz ve deri kapakta zemin kapağın bir ton derini, kitabın ardında hafif ışık */
+.kbas.sade{position:relative;isolation:isolate;color:var(--on);background:radial-gradient(75% 52% at 50% 45%,color-mix(in srgb,#fff 22%,var(--sz)),var(--sz))}
+.kbas.sade::before,.kbas.sade::after{content:none}
+.kbas.sade .cam,.vitrin.c-duz .cam,.vitrin.c-deri .cam{color:var(--di);--cam:var(--dc)}
 .kbas .dugmeler{display:flex;gap:10px}
 .kbas .dugmeler>:first-child{margin-right:auto}
 .kbas .kapak{width:min(212px,56vw);margin:18px auto 20px;view-transition-name:kapak}
@@ -150,7 +154,7 @@ h2.bolum{font:500 1.75rem/1.2 var(--serif);letter-spacing:-.025em;margin:36px 0 
 .gun .an{margin-top:8px;max-width:min(26em,100% - 44px);text-wrap:balance;font-size:1.0625rem;line-height:1.45;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .gun .ar{font-size:min(6.25rem,26.6vw)}
 .ar.altin{line-height:1.45;padding:0 .2em;background:linear-gradient(165deg,#fdf0c0 12%,#e6c363 42%,#dfb550 58%,#f5dd92 82%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 1px 5px rgb(0 0 0/.35))}
-.duzluk .ar.altin{background:none;color:var(--on);filter:none}
+.duzluk .ar.altin,.yazili .ar.altin{background:none;color:var(--on);filter:none}
 .sozluk.ariyor .lugat,.sozluk.ariyor .harfS{display:none}
 .sozluk.ariyor{padding-top:calc(env(safe-area-inset-top) + 18px)}
 .harfS{display:flex;overflow-x:auto;scrollbar-width:none;margin:6px -16px 0;padding:0 10px}
@@ -217,7 +221,7 @@ dialog::backdrop{background:rgb(0 0 0/.28)}
 .sAlt>.btn{width:100%}
 
 /* Alıntının içi: tüm ekran ebru, kelimeler dokunulabilir */
-dialog.derin{color-scheme:dark;color:#fff;background:var(--k);height:100dvh;max-width:none;border-radius:0;--yazi2:#e4e6ec}
+dialog.derin{color-scheme:dark;color:var(--on,#fff);background:var(--k);height:100dvh;max-width:none;border-radius:0;--yazi2:#e4e6ec}
 dialog.derin #sIc{max-height:none}
 .sZemin{position:absolute;inset:0;z-index:-1;overflow:hidden}
 /* Kapak soluk ama tanınır: ebrunun deseni, derinin dokusu, bordürün kendisi görünür */
@@ -225,10 +229,10 @@ dialog.derin #sIc{max-height:none}
 .sZemin.c-deri::after{background:radial-gradient(120% 80% at 50% 30%,color-mix(in srgb,var(--k) 22%,transparent),color-mix(in srgb,var(--k) 72%,transparent))}
 /* Düz kapakta perde yok, kapağın kendi rengi; yazı ona göre açık ya da koyu */
 .sZemin.c-duz::after,.duzluk .sZemin.c-deri::after{background:radial-gradient(110% 70% at 50% 30%,rgb(255 255 255/.1),rgb(0 0 0/.06))}
-dialog.duzluk{color:var(--on)}
-.duzluk .cam{color:#fff;--cam:rgb(16 17 24/.5)}
-.duzluk .duz[data-kapat]{background:rgb(16 17 24/.5);color:#fff}
-.duzluk .madde{color:#fff}
+dialog.fotoS{--on:#fff!important}
+.duzluk .cam{color:var(--di);--cam:var(--dc)}
+.duzluk .duz[data-kapat]{background:var(--dc);color:var(--di)}
+.derin .madde{color:#fff}
 .duzluk .buyuk{--fosfor:var(--on);--fosfor-y:var(--kz)}
 .kk{white-space:nowrap}
 .cerceve{position:absolute;inset:calc(env(safe-area-inset-top) + 72px) max(10px,(100% - 820px)/2) calc(env(safe-area-inset-bottom) + 78px);background:center/100% 100% no-repeat;opacity:.6}
@@ -295,7 +299,7 @@ dialog.duzluk{color:var(--on)}
 .kelimeS .orta>p{line-height:1.5;white-space:pre-line}.kelimeS .yok{text-align:center}
 .kelimeS .islem{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
 .kelimeS .btn{min-height:46px;padding:0 18px;background:rgb(0 0 0/.28);color:#fff}
-.duzluk.kelimeS .orta h4{color:var(--on)}
+.duzluk.kelimeS .orta h4,.yazili.kelimeS .orta h4{color:var(--on)}
 .duzluk.kelimeS .orta .secim,.duzluk.kelimeS .orta .btn{background:var(--dz);color:var(--on)}
 .duzluk.kelimeS .orta .secim [aria-pressed=true]{background:var(--dz2);box-shadow:none}
 .gectigi{display:flex;align-items:center;gap:14px;width:100%;min-height:80px;text-align:left;border-radius:14px}
@@ -307,6 +311,12 @@ dialog.duzluk{color:var(--on)}
 .surgu{display:flex;align-items:center;gap:14px;min-height:48px;margin-top:10px;font-weight:500}
 .surgu input{flex:1;height:44px;accent-color:#fff}
 
+.gorselK{text-align:center}
+.gorselK img{display:block;max-width:100%;max-height:30dvh;margin:0 auto;border-radius:12px;box-shadow:0 6px 24px rgb(0 0 0/.4)}
+.gorselK .islem{justify-content:center}
+.yuv[aria-busy] svg{animation:bekle .7s ease-in-out infinite alternate}
+@keyframes bekle{to{opacity:.25}}
+
 /* Kapak tasarımı */
 dialog.tasarim{background:var(--tz);--tz:light-dark(#f6f6f9,#17181c)}
 .tasarim .sGov{padding-top:0}
@@ -314,9 +324,17 @@ dialog.tasarim{background:var(--tz);--tz:light-dark(#f6f6f9,#17181c)}
 #tKapak .kapak{width:100%}
 #tKapak .etiket{padding:9px 6px}#tKapak .baskili .etiket{padding:0}
 #tKapak .etiket b{font-size:.875rem}#tKapak .baskili .etiket b{font-size:1rem}#tKapak .etiket span{font-size:.6875rem;margin-top:3px}
+/* Alıntının ya da kelimenin kendi sayfası: sırtı ve etiketi olmayan bir yaprak */
+#tKapak .yaprak{border-radius:12px;color:var(--on)}
+#tKapak .yaprak::after{inset:4px;background:var(--b,none) center/100% 100%;box-shadow:none}
+.yaprak.c-ebru::before{background:linear-gradient(color-mix(in srgb,var(--k) 66%,transparent) 0 0),var(--e) center/cover}
+#tKapak .yaprak .etiket{width:70%;margin:0;padding:0;background:none;box-shadow:none;text-shadow:none;color:inherit}
+#tKapak .yaprak .etiket b{font-size:.75rem;font-weight:500;line-height:1.3;-webkit-line-clamp:7;text-align:left;text-wrap:pretty}
+#tKapak .yaprak .kelime b{font-size:1.125rem;text-align:center}
+#tKapak .yaprak .kelime .ar{font:400 2.375rem/1.4 Amiri,serif;margin:0}#tKapak .yaprak .kelime .uzunAr{font-size:1.375rem}
 .tasTur{display:grid;gap:10px}
 .secim{display:grid;gap:2px;padding:4px;border-radius:24px;background:color-mix(in srgb,var(--yazi) 8%,transparent)}
-.secim.iki{grid-template-columns:1fr 1fr}
+.secim.iki{grid-template-columns:1fr 1fr}.secim.uc{grid-template-columns:repeat(3,1fr)}
 .secim button{min-height:44px;border-radius:20px;font-weight:600;font-size:.9375rem}
 .secim [aria-pressed=true]{background:light-dark(#fff,rgb(255 255 255/.2));box-shadow:0 1px 4px rgb(0 0 0/.16)}
 .tasTur .btn{min-height:46px}
@@ -385,6 +403,7 @@ progress::-moz-progress-bar{background:var(--civit)}
   dialog.tasarim .tas{display:grid;grid-template-columns:230px minmax(0,1fr);gap:28px;align-items:start}
   dialog.tasarim .tasUst{grid-template-columns:1fr;margin:0;padding:8px 0;background:none}
   #tKapak .etiket b{font-size:1.125rem}#tKapak .baskili .etiket b{font-size:1.375rem}#tKapak .etiket span{font-size:.8125rem}
+  #tKapak .yaprak .etiket b{font-size:1.0625rem}#tKapak .yaprak .kelime b{font-size:1.75rem}#tKapak .yaprak .kelime .ar{font-size:3.75rem}#tKapak .yaprak .kelime .uzunAr{font-size:2.25rem}
   dialog.tasarim .serit{margin:0;padding:4px 4px 6px;flex-wrap:wrap}
   .buyuk,.cerceveli .buyuk{font-size:2.75rem}.buyuk.uzunca,.cerceveli .buyuk.uzunca{font-size:1.875rem}
   #bildirim{bottom:28px}

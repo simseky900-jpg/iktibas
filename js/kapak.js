@@ -1,6 +1,6 @@
 // Kitap kapakları. Her kitabın kapağı cihazda saklanır; ebru ve deri resimleri ilk gerektiğinde üretilir.
-// Kapak: t tür (ebru, duz, deri), s ebru tohumu, d desen, r ebru boyaları (5), z kapak rengi, b bordür, br bordür rengi, kn ebrulu kapakta kenar rengi, et etiket kâğıdı, yr yazı rengi (boşsa kendiliğinden), y başlık (etiket, baski)
-import { BOYA, DUZ, DERI, tonlar, okunur, kontrast } from './renk.js';
+// Kapak: t tür (ebru, duz, deri), s ebru tohumu, d desen, r ebru boyaları (5), z kapak rengi, b bordür, br bordür rengi, kn ebrulu kapakta kenar rengi, et etiket kâğıdı, yr yazı rengi (boşsa kendiliğinden), y başlık (etiket, baski; 'sayfa' ise bu bir kapak değil, tek bir alıntının ya da kelimenin kendi tasarımıdır)
+import { BOYA, DUZ, DERI, tonlar, okunur, kontrast, lch, hex } from './renk.js';
 import { bordurSvg } from './bordur.js';
 export const DESEN = [[5, 'Battal'], [1, 'Gelgit'], [2, 'Taraklı'], [0, 'Şal'], [3, 'Dalgalı'], [4, 'Bülbül yuvası']];
 const DEPO = 'iktibas-kapak', ONBELLEK = 'iktibas-ebru-v2', W = 480, H = 640, ALTIN = '#d4af4a', KAGIT = '#fcf9f1';
@@ -12,7 +12,7 @@ const onalti = x => typeof x === 'string' && /^#[0-9a-f]{6}$/.test(x), tam = (x,
 export function duzelt(k) {
   k = k && typeof k === 'object' ? k : {};
   const r = Array.isArray(k.r) && k.r.length === 5 && k.r.every(onalti) ? [...k.r] : [...BOYA[tam(k.p, BOYA.length) ? k.p : 6]], s = tam(k.s, 1e6) ? k.s : 4;
-  return { t: ['ebru', 'duz', 'deri'].includes(k.t) ? k.t : 'ebru', s, d: tam(k.d, 6) ? k.d : desenBul(s), r, z: onalti(k.z) ? k.z : r[1], b: tam(k.b, 7) ? k.b : 0, br: onalti(k.br) ? k.br : ALTIN, kn: onalti(k.kn) ? k.kn : r[0], et: onalti(k.et) ? k.et : KAGIT, yr: onalti(k.yr) ? k.yr : null, y: k.y === 'etiket' ? 'etiket' : 'baski' };
+  return { t: ['ebru', 'duz', 'deri'].includes(k.t) ? k.t : 'ebru', s, d: tam(k.d, 6) ? k.d : desenBul(s), r, z: onalti(k.z) ? k.z : r[1], b: tam(k.b, 7) ? k.b : 0, br: onalti(k.br) ? k.br : ALTIN, kn: onalti(k.kn) ? k.kn : r[0], et: onalti(k.et) ? k.et : KAGIT, yr: onalti(k.yr) ? k.yr : null, y: ['etiket', 'sayfa'].includes(k.y) ? k.y : 'baski' };
 }
 const kapaklar = Object.create(null);
 try { for (const [a, k] of Object.entries(JSON.parse(localStorage.getItem(DEPO)) || {})) kapaklar[a] = duzelt(k); } catch {}
@@ -70,15 +70,36 @@ export function bordurAdres(tip, renk, zemin, kabartma, en, boy) {
   return svgler.get(a);
 }
 // Başlık kapağa mı basılı, etikette mi; altındaki renk ve yazının rengi. Elle seçilen renk olduğu gibi kullanılır.
-export const basili = k => k.t !== 'ebru' && k.y === 'baski';
-export const yaziZemini = k => basili(k) ? k.z : k.et;
-export const yaziRengi = k => k.yr || (basili(k) ? okunur(k.br, k.z, 4.5) : kontrast('#17181c', k.et) >= 4.5 ? '#17181c' : '#ffffff');
+export const basili = k => k.t !== 'ebru' && k.y !== 'etiket';
+const koyu = k => /--k:(#\w+)/.exec(stil(k))[1];
+export const yaziZemini = k => k.y === 'sayfa' && k.t === 'ebru' ? koyu(k) : basili(k) ? k.z : k.et;
+export const yaziRengi = k => k.y === 'sayfa' ? ustYazi(k) : k.yr || (basili(k) ? okunur(k.br, k.z, 4.5) : kontrast('#17181c', k.et) >= 4.5 ? '#17181c' : '#ffffff');
 // Kapağın kendi rengi üstüne yazılan yazı
-export const ustYazi = k => kontrast('#ffffff', k.z) >= 4.5 ? '#ffffff' : okunur('#17181c', k.z, 4.5);
+const oto = k => k.t === 'ebru' || kontrast('#ffffff', k.z) >= 4.5 ? '#ffffff' : okunur('#17181c', k.z, 4.5);
+export const ustYazi = k => k.y === 'sayfa' && k.yr || oto(k);
+// Kapağın kendi rengi üstüne yazılıyorsa (düz kapak, açık renkli deri) yazı ve düğmeler ona göre açık ya da koyu olur
+export const duzMu = k => k.t === 'duz' || (k.t === 'deri' && oto(k) !== '#ffffff');
+export const yuzeySinif = k => (duzMu(k) ? ' duzluk' : '') + (k.y === 'sayfa' && k.yr ? ' yazili' : '');
+const ustu = k => `--on:${ustYazi(k)};--kz:${k.z};` + (oto(k) === '#ffffff' ? '--dz:rgb(0 0 0/.24);--dz2:rgb(0 0 0/.3);--dc:rgb(16 17 24/.42);--di:#fff' : `--dz:rgb(0 0 0/.08);--dz2:rgb(0 0 0/.12);--dc:rgb(255 255 255/.46);--di:${oto(k)}`);
+export const yuzey = k => stil(k) + ';' + ustu(k);
+// Kitap sayfasının zemini: kapağın bir ton derini. Sarı koyulunca çamura değil kehribara kayar.
+function sahneRengi(z) { const [L, C, H] = lch(z); return L < .34 ? hex(L + .1, C, H) : hex(L - .085, C, H > 1.15 && H < 2 ? H - .17 : H); }
+export function sahne(k) { if (k.t === 'ebru') return ['', eb(k)]; const z = sahneRengi(k.z); return [' sade', `style="${stil(k)};${ustu({ t: 'duz', z })};--sz:${z}"`]; }
+// Sayfa çerçevesi: bordürsüz kapakta ince bir köşebent; kendi tasarımında "Yok" seçilmişse çerçeve de yok
+export const sayfaBorduru = k => k.b || (k.y === 'sayfa' ? 0 : 2);
+// Seçilen renk aynen kalır; yalnızca ebrulu kapakta, kenar şeridi sayfada olmadığı için, koyu perdede görünür hâle getirilir
+export const cerceveRengi = k => k.t === 'ebru' && k.y !== 'sayfa' ? okunur(k.br, k.r[0], 2.5) : k.br;
 // Kapağın renk ve bordür değişkenleri
 export const stil = k => tonlar(k.t === 'ebru' ? k.r[1] : k.z);
-export const eb = k => `data-e="${anahtar(k)}" style="${stil(k)};--b:${bordurAdres(k.b, k.br, k.t === 'ebru' ? k.kn : '', k.t === 'deri')};--yz:${yaziRengi(k)};--ek:${k.et}${k.t === 'ebru' ? '' : `;--on:${ustYazi(k)}`}${k.t === 'duz' ? `;--e:linear-gradient(${k.z},${k.z})` : k.t === 'deri' ? `;background:${k.z}` : ''}"`;
+export const eb = k => `data-e="${anahtar(k)}" style="${stil(k)};--b:${bordurAdres(k.b, k.br, k.t === 'ebru' ? k.kn : '', k.t === 'deri')};--yz:${yaziRengi(k)};--ek:${k.et}${k.t === 'ebru' && k.y !== 'sayfa' ? '' : ';' + ustu(k)}${k.t === 'duz' ? `;--e:linear-gradient(${k.z},${k.z})` : k.t === 'deri' ? `;background:${k.z}` : ''}"`;
 export const kapakSinif = k => `kapak renk c-${k.t}${basili(k) ? ' baskili' : ''}`;
+// Paylaşılacak resmin dokusu: sayfada görünenin aynısı, bekletmez
+export const doku = k => getir(anahtar(k));
+// Artık hiçbir yerde kullanılmayan dokular yer tutmasın
+export async function dokuTemizle(kullanilan) {
+  const c = await self.caches?.open(ONBELLEK), s = new Set([...Object.values(kapaklar), ...kullanilan].map(k => yol(anahtar(k)))); if (!c) return;
+  for (const r of await c.keys()) if (!s.has(r.url)) await c.delete(r);
+}
 // Sayfadaki data-e taşıyan her ögeye resmini serer; hazır değilse gelince yumuşakça belirir
 export function ebruSer(kok) {
   for (const el of kok.querySelectorAll('[data-e]')) {

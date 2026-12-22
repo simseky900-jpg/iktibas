@@ -1,4 +1,5 @@
 // Kayıtlar yalnızca bu cihazda, IndexedDB'de durur.
+import { duzelt } from './kapak.js';
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 export const kucuk = s => String(s || '').toLocaleLowerCase('tr');
 export const norm = s => kucuk(s).replace(/[^\p{L}\p{N}]+/gu, '');
@@ -44,7 +45,7 @@ export async function yedekYukle(metin) {
   const qs = Array.isArray(d) ? d : d?.quotes, ws = Array.isArray(d) ? [] : d?.words;
   if (!Array.isArray(qs) && !Array.isArray(ws)) throw new Error('biçim');
   const S = v => String(v ?? ''), A = v => Array.isArray(v) ? v.map(String) : [];
-  const F = r => typeof r.foto === 'string' && r.foto ? { foto: r.foto, perde: Math.min(90, Math.max(50, +r.perde || 65)) } : {};
+  const F = r => ({ ...(typeof r.foto === 'string' && r.foto ? { foto: r.foto, perde: Math.min(90, Math.max(50, +r.perde || 65)) } : {}), ...(r.kp && typeof r.kp === 'object' ? { kp: duzelt({ ...r.kp, y: 'sayfa' }) } : {}) });
   const imza = q => norm(q.text) + '|' + norm(q.book);
   const varQ = new Set(veri.alinti.map(imza)), varW = new Set(veri.kelime.map(w => norm(w.word)));
   const idler = new Set([...veri.alinti, ...veri.kelime].map(x => x.id));
