@@ -148,7 +148,13 @@ h2.bolum{font:500 1.75rem/1.2 var(--serif);letter-spacing:-.025em;margin:36px 0 
 /* Sözlük: üstte kitabının cildiyle günün kelimesi, altta kitabının renginde kartlar */
 .lugat{margin:0 -16px 14px;padding:calc(env(safe-area-inset-top) + 16px) 20px 0;color:var(--on,#fff);color-scheme:dark;border-radius:0 0 40px 40px;overflow:hidden}
 .lugat.c-ebru::after{content:"";position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--k) 68%,transparent)}
-.lugat .cerceve{inset:calc(env(safe-area-inset-top) + 74px) 12px 14px;opacity:.95}
+.lugat .cerceve{inset:calc(env(safe-area-inset-top) + 74px) 14px 20px;opacity:.95}
+/* Günün kelimesi ya da alıntısı kendi fotoğrafıyla */
+.gunFoto.gunFoto{--on:#fff!important;--dc:rgb(16 17 24/.42)!important;--di:#fff!important;color:#fff;text-shadow:0 1px 14px rgb(0 0 0/.55)}
+.gunFoto.gunFoto::before{background:var(--foto) center/cover;opacity:1}
+.gunFoto.gunFoto::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:rgb(0 0 0/var(--p));-webkit-backdrop-filter:none;backdrop-filter:none;-webkit-mask:none;mask:none}
+.vitrin.gunFoto.gunFoto::after{background:linear-gradient(rgb(0 0 0/.6),rgb(0 0 0/.26) 32%,rgb(0 0 0/calc(var(--p) + .08)) 62%)}
+.gunFoto .cerceve{display:none}
 .gun{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:330px;padding:14px 34px 52px;text-align:center;border-radius:20px}
 .gun b{font:500 2.25rem/1.15 var(--serif);letter-spacing:-.03em;overflow-wrap:anywhere;text-wrap:balance}
 .gun .an{margin-top:8px;max-width:min(26em,100% - 44px);text-wrap:balance;font-size:1.0625rem;line-height:1.45;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
