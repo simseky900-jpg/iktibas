@@ -1,9 +1,9 @@
 // Kitap kapakları. Her kitabın kapağı cihazda saklanır; ebru ve deri resimleri ilk gerektiğinde üretilir.
-// Kapak: t tür (ebru, duz, deri), s ebru tohumu, d desen, r ebru boyaları (5), z kapak rengi, b bordür, br bordür rengi, y başlık (etiket, baski)
+// Kapak: t tür (ebru, duz, deri), s ebru tohumu, d desen, r ebru boyaları (5), z kapak rengi, b bordür, br bordür rengi, kn ebrulu kapakta kenar rengi, et etiket kâğıdı, yr yazı rengi (boşsa kendiliğinden), y başlık (etiket, baski)
 import { BOYA, DUZ, DERI, tonlar, okunur, kontrast } from './renk.js';
 import { bordurSvg } from './bordur.js';
 export const DESEN = [[5, 'Battal'], [1, 'Gelgit'], [2, 'Taraklı'], [0, 'Şal'], [3, 'Dalgalı'], [4, 'Bülbül yuvası']];
-const DEPO = 'iktibas-kapak', ONBELLEK = 'iktibas-ebru-v2', W = 480, H = 640, ALTIN = '#d4af4a';
+const DEPO = 'iktibas-kapak', ONBELLEK = 'iktibas-ebru-v2', W = 480, H = 640, ALTIN = '#d4af4a', KAGIT = '#fcf9f1';
 const ozet = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); return h >>> 0; };
 // Eski kayıtlarda desen yazmıyordu, tohumdan çıkıyordu (ebru-isci.js'teki ilk zar)
 const desenBul = s => { const t = s * 7919 + 13 + 0x6D2B79F5 | 0; let r = Math.imul(t ^ t >>> 15, 1 | t); r = r + Math.imul(r ^ r >>> 7, 61 | r) ^ r; return Math.floor(((r ^ r >>> 14) >>> 0) / 4294967296 * 5); };
@@ -12,7 +12,7 @@ const onalti = x => typeof x === 'string' && /^#[0-9a-f]{6}$/.test(x), tam = (x,
 export function duzelt(k) {
   k = k && typeof k === 'object' ? k : {};
   const r = Array.isArray(k.r) && k.r.length === 5 && k.r.every(onalti) ? [...k.r] : [...BOYA[tam(k.p, BOYA.length) ? k.p : 6]], s = tam(k.s, 1e6) ? k.s : 4;
-  return { t: ['ebru', 'duz', 'deri'].includes(k.t) ? k.t : 'ebru', s, d: tam(k.d, 6) ? k.d : desenBul(s), r, z: onalti(k.z) ? k.z : r[1], b: tam(k.b, 7) ? k.b : 0, br: onalti(k.br) ? k.br : ALTIN, y: k.y === 'etiket' ? 'etiket' : 'baski' };
+  return { t: ['ebru', 'duz', 'deri'].includes(k.t) ? k.t : 'ebru', s, d: tam(k.d, 6) ? k.d : desenBul(s), r, z: onalti(k.z) ? k.z : r[1], b: tam(k.b, 7) ? k.b : 0, br: onalti(k.br) ? k.br : ALTIN, kn: onalti(k.kn) ? k.kn : r[0], et: onalti(k.et) ? k.et : KAGIT, yr: onalti(k.yr) ? k.yr : null, y: k.y === 'etiket' ? 'etiket' : 'baski' };
 }
 const kapaklar = Object.create(null);
 try { for (const [a, k] of Object.entries(JSON.parse(localStorage.getItem(DEPO)) || {})) kapaklar[a] = duzelt(k); } catch {}
@@ -63,16 +63,22 @@ function getir(a) {
   })().catch(e => { sozler.delete(a); throw e; }));
   return sozler.get(a);
 }
-export function bordurAdres(tip, renk, zemin, kabartma) {
+export function bordurAdres(tip, renk, zemin, kabartma, en, boy) {
   if (!tip) return 'none';
-  const a = [tip, renk, zemin, kabartma].join();
-  if (!svgler.has(a)) svgler.set(a, `url('${URL.createObjectURL(new Blob([bordurSvg(tip, renk, zemin, kabartma)], { type: 'image/svg+xml' }))}')`);
+  const a = [tip, renk, zemin, kabartma, en, boy].join();
+  if (!svgler.has(a)) svgler.set(a, `url('${URL.createObjectURL(new Blob([bordurSvg(tip, renk, zemin, kabartma, en, boy)], { type: 'image/svg+xml' }))}')`);
   return svgler.get(a);
 }
+// Başlık kapağa mı basılı, etikette mi; altındaki renk ve yazının rengi. Elle seçilen renk olduğu gibi kullanılır.
+export const basili = k => k.t !== 'ebru' && k.y === 'baski';
+export const yaziZemini = k => basili(k) ? k.z : k.et;
+export const yaziRengi = k => k.yr || (basili(k) ? okunur(k.br, k.z, 4.5) : kontrast('#17181c', k.et) >= 4.5 ? '#17181c' : '#ffffff');
+// Kapağın kendi rengi üstüne yazılan yazı
+export const ustYazi = k => kontrast('#ffffff', k.z) >= 4.5 ? '#ffffff' : okunur('#17181c', k.z, 4.5);
 // Kapağın renk ve bordür değişkenleri
 export const stil = k => tonlar(k.t === 'ebru' ? k.r[1] : k.z);
-export const eb = k => `data-e="${anahtar(k)}" style="${stil(k)};--b:${bordurAdres(k.b, k.br, k.t === 'ebru' ? k.r[0] : '', k.t === 'deri')}${k.t === 'ebru' ? '' : `;--yz:${okunur(k.br, k.z, 4.5)};--on:${kontrast('#ffffff', k.z) >= 4.5 ? '#ffffff' : okunur('#17181c', k.z, 4.5)}`}${k.t === 'duz' ? `;--e:linear-gradient(${k.z},${k.z})` : ''}"`;
-export const kapakSinif = k => `kapak renk c-${k.t}${k.t !== 'ebru' && k.y === 'baski' ? ' baskili' : ''}`;
+export const eb = k => `data-e="${anahtar(k)}" style="${stil(k)};--b:${bordurAdres(k.b, k.br, k.t === 'ebru' ? k.kn : '', k.t === 'deri')};--yz:${yaziRengi(k)};--ek:${k.et}${k.t === 'ebru' ? '' : `;--on:${ustYazi(k)}`}${k.t === 'duz' ? `;--e:linear-gradient(${k.z},${k.z})` : k.t === 'deri' ? `;background:${k.z}` : ''}"`;
+export const kapakSinif = k => `kapak renk c-${k.t}${basili(k) ? ' baskili' : ''}`;
 // Sayfadaki data-e taşıyan her ögeye resmini serer; hazır değilse gelince yumuşakça belirir
 export function ebruSer(kok) {
   for (const el of kok.querySelectorAll('[data-e]')) {

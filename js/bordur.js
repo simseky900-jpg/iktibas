@@ -1,7 +1,7 @@
 // Kapak bordürleri: eski ciltlerden cetvel, köşebent, zencerek; Selçuklu yıldızı, baklava ve kıvrım dal. Hepsi SVG olarak çizilir.
 import { YALDIZ } from './renk.js';
 export const BORDUR = ['Yok', 'Cetvel', 'Köşebent', 'Zencerek', 'Baklava', 'Yıldız', 'Kıvrım dal'];
-const X0 = 33, Y0 = 15, X1 = 285, Y1 = 385, T = 23; // 300×400'lük kapakta çerçeve; sol yanda sırt payı var
+const T = 23; // örgülü şeridin eni
 const f = v => +v.toFixed(2);
 const yaprak = (x, y, a, u, g) => { // sivri uçlu damla: dip noktası, açı, uzunluk, genişlik
   const c = Math.cos(a), s = Math.sin(a), n = (p, q) => `${f(x + p * c - q * s)} ${f(y + p * s + q * c)}`;
@@ -46,11 +46,13 @@ function kosebent() {
   }
   return d;
 }
-const YER = [[X0 + T, Y0 + T / 2, 0], [X1 - T, Y1 - T / 2, 180], [X0 + T / 2, Y1 - T, -90], [X1 - T / 2, Y0 + T, 90]];
 
 // zemin verilirse çerçevenin altı o renkle dolar: ebrunun kenarına deri geçirilmiş "çeharkuşe" cilt gibi
-export function bordurSvg(tip, renk, zemin, kabartma) {
+// en ve boy verilmezse 300×400'lük kapak çizilir (sol yanda sırt payı var); verilirse o boyda düz bir sayfa çerçevesi
+export function bordurSvg(tip, renk, zemin, kabartma, en = 0, boy = 0) {
   if (!tip) return '';
+  const G = en || 300, Y = boy || 400, [X0, Y0, X1, Y1] = en ? [2, 2, G - 2, Y - 2] : [33, 15, 285, 385];
+  const YER = [[X0 + T, Y0 + T / 2, 0], [X1 - T, Y1 - T / 2, 180], [X0 + T / 2, Y1 - T, -90], [X1 - T / 2, Y0 + T, 90]];
   const y = YALDIZ[renk], boya = y ? 'url(#y)' : renk, dik = (i, kal) => `<rect x="${X0 + i}" y="${Y0 + i}" width="${X1 - X0 - 2 * i}" height="${Y1 - Y0 - 2 * i}" fill="none" stroke-width="${kal}"/>`;
   let g = '', dolgu = '';
   const halka = i => `<path fill="${zemin}" fill-rule="evenodd" d="M0 0H300V400H0ZM${X0 + i} ${Y0 + i}V${Y1 - i}H${X1 - i}V${Y0 + i}Z"/>`;
@@ -69,5 +71,5 @@ export function bordurSvg(tip, renk, zemin, kabartma) {
       + [[X0, Y0], [X1 - T, Y0], [X0, Y1 - T], [X1 - T, Y1 - T]].map(([x, z]) => `<rect x="${x}" y="${z}" width="${T}" height="${T}" fill="none" stroke-width="1.5"/><path stroke="none" d="${yildiz(x + T / 2, z + T / 2, 8.4)}"/>`).join('');
     dolgu = zemin && halka(T);
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="600" height="800" preserveAspectRatio="none">${y ? `<linearGradient id="y" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="46" y2="30" spreadMethod="reflect"><stop stop-color="${y[0]}"/><stop offset=".55" stop-color="${y[1]}"/><stop offset="1" stop-color="${y[2]}"/></linearGradient>` : ''}${dolgu || ''}${kabartma ? `<g transform="translate(.8 1.1)" fill="#000" stroke="#000" opacity=".42">${g}</g>` : ''}<g fill="${boya}" stroke="${boya}" stroke-linejoin="round">${g}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${G} ${Y}" width="${en ? G : 600}" height="${en ? Y : 800}" preserveAspectRatio="none">${y ? `<linearGradient id="y" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="46" y2="30" spreadMethod="reflect"><stop stop-color="${y[0]}"/><stop offset=".55" stop-color="${y[1]}"/><stop offset="1" stop-color="${y[2]}"/></linearGradient>` : ''}${dolgu || ''}${kabartma ? `<g transform="translate(.8 1.1)" fill="#000" stroke="#000" opacity=".42">${g}</g>` : ''}<g fill="${boya}" stroke="${boya}" stroke-linejoin="round">${g}</g></svg>`;
 }

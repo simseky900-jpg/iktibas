@@ -52,7 +52,7 @@ export async function yedekYukle(metin) {
   for (const r of qs || []) {
     if (!r || typeof r.text !== 'string' || !r.text.trim() || varQ.has(imza(r))) continue;
     varQ.add(imza(r));
-    q2.push({ id: id(r), text: r.text, book: S(r.book), author: S(r.author), page: S(r.page), tags: A(r.tags), note: S(r.note), fav: !!r.fav, created: +r.created || Date.now(), updated: Date.now() });
+    q2.push({ id: id(r), text: r.text, book: S(r.book), author: S(r.author), page: S(r.page), tags: A(r.tags), note: S(r.note), fav: !!r.fav, ...(typeof r.foto === 'string' && r.foto ? { foto: r.foto, perde: Math.min(90, Math.max(50, +r.perde || 58)) } : {}), created: +r.created || Date.now(), updated: Date.now() });
   }
   for (const r of ws || []) {
     if (!r || typeof r.word !== 'string' || !norm(r.word) || varW.has(norm(r.word))) continue;
