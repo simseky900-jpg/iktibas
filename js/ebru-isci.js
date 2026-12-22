@@ -3,10 +3,10 @@
 const rast = t => () => { t = t + 0x6D2B79F5 | 0; let r = Math.imul(t ^ t >>> 15, 1 | t); r = r + Math.imul(r ^ r >>> 7, 61 | r) ^ r; return ((r ^ r >>> 14) >>> 0) / 4294967296; };
 const renk = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 
-function tekne(tohum, boyalar, oran) {
+function tekne(tohum, boyalar, oran, istenen) {
   const r = rast(tohum * 7919 + 13), op = [], n = boyalar.length;
   const damla = (x, y, c, k) => op.push({ t: 0, x, y, k: k * k, c });
-  const desen = Math.floor(r() * 5);
+  const ilk = Math.floor(r() * 5), desen = istenen ?? ilk; // 0 şal, 1 gelgit, 2 taraklı, 3 dalgalı, 4 bülbül yuvası, 5 battal
   // Zemin: iri damlalar, üstüne orta, en son serpme
   for (let i = 0; i < 26; i++) damla(r() * 1.2 - .1, r() * (oran + .2) - .1, 1 + Math.floor(r() * (n - 1)), .1 + r() * .11);
   for (let i = 0; i < 30; i++) damla(r(), r() * oran, Math.floor(r() * n), .035 + r() * .075);
@@ -14,7 +14,7 @@ function tekne(tohum, boyalar, oran) {
   const tara = (dik, s, a, l, yon) => op.push({ t: dik ? 1 : 2, s, a, l, o: r() * s, yon });
   const cevir = (x, y, R, a) => op.push({ t: 3, x, y, R: R * R, a });
   if (desen === 0) { for (let i = 0; i < 4; i++) cevir(.15 + r() * .7, r() * oran, .16 + r() * .16, (r() < .5 ? -1 : 1) * (1 + r() * 1.6)); }
-  else {
+  else if (desen < 5) {
     tara(false, .2 + r() * .08, .16 + r() * .08, .045, true);
     tara(true, .2 + r() * .1, .14 + r() * .08, .045, true);
     if (desen === 2) tara(true, .07 + r() * .025, .1, .013, false);
@@ -24,8 +24,8 @@ function tekne(tohum, boyalar, oran) {
   return op.reverse();
 }
 
-function boya(w, h, tohum, boyalar) {
-  const op = tekne(tohum, boyalar, h / w), pal = boyalar.map(renk), d = new Uint8ClampedArray(w * h * 4), N = op.length;
+function boya(w, h, tohum, boyalar, desen) {
+  const op = tekne(tohum, boyalar, h / w, desen), pal = boyalar.map(renk), d = new Uint8ClampedArray(w * h * 4), N = op.length;
   const nokta = (x, y) => {
     for (let i = 0; i < N; i++) {
       const o = op[i];
@@ -56,10 +56,28 @@ function boya(w, h, tohum, boyalar) {
   return new ImageData(d, w, h);
 }
 
+// Deri: hücreli gözenek, ışık alan kabartı, ellenmiş gibi dalgalı ton ve koyulaşmış kenarlar
+function deri(w, h, ana) {
+  const [R, G, B] = renk(ana), H = new Float32Array(w * h), c = w / 58, d = new Uint8ClampedArray(w * h * 4);
+  const rs = (x, y) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
+  const gur = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return (rs(i, j) * (1 - u) + rs(i + 1, j) * u) * (1 - v) + (rs(i, j + 1) * (1 - u) + rs(i + 1, j + 1) * u) * v; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const px = x / c + gur(x / c / 3, y / c / 3) * 1.3, py = y / c * 1.12 + gur(x / c / 3 + 50, y / c / 3) * 1.3, i = Math.floor(px), j = Math.floor(py); let a = 9, b = 9;
+    for (let n = -1; n < 2; n++) for (let m = -1; m < 2; m++) { const dx = i + m + rs(i + m, j + n) - px, dy = j + n + rs(i + m + 91, j + n + 37) - py, q = dx * dx + dy * dy; if (q < a) { b = a; a = q; } else if (q < b) b = q; }
+    const v = Math.min(1, (Math.sqrt(b) - Math.sqrt(a)) * 2.6); H[y * w + x] = v * v * (3 - 2 * v);
+  }
+  for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p += 4) {
+    const o = y * w + x, v = H[o], isik = (v - H[o - (x > 0)]) + (v - H[y > 0 ? o - w : o]);
+    const kenar = Math.min(x, w - 1 - x, y, h - 1 - y) / w, s = (.83 + .17 * v) * (.9 + .2 * gur(x / w * 4, y / w * 4) + .07 * (gur(x / w * 13, y / w * 13) - .5)) * (1 - .3 * Math.exp(-kenar * 24)), e = isik * 20;
+    d[p] = R * s + e; d[p + 1] = G * s + e; d[p + 2] = B * s + e; d[p + 3] = 255;
+  }
+  return new ImageData(d, w, h);
+}
+
 onmessage = async e => {
-  const { no, w, h, tohum, boyalar } = e.data;
+  const { no, w, h, tohum, boyalar, desen, ana } = e.data;
   try {
-    const c = new OffscreenCanvas(w, h); c.getContext('2d').putImageData(boya(w, h, tohum, boyalar), 0, 0);
+    const c = new OffscreenCanvas(w, h); c.getContext('2d').putImageData(ana ? deri(w, h, ana) : boya(w, h, tohum, boyalar, desen), 0, 0);
     postMessage({ no, blob: await c.convertToBlob({ type: 'image/webp', quality: .9 }) });
   } catch (x) { postMessage({ no, hata: String(x) }); }
 };

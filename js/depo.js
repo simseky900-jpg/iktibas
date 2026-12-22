@@ -36,7 +36,7 @@ export async function sil(k, id) {
   veri[k] = veri[k].filter(x => x.id !== id);
 }
 
-export const yedek = () => JSON.stringify({ v: 2, quotes: veri.alinti, words: veri.kelime });
+export const yedek = ek => JSON.stringify({ v: 2, quotes: veri.alinti, words: veri.kelime, ...ek });
 
 // Eski (claude.ai) İktibas'ın yedeğiyle aynı biçim; aynı yedek iki kez yüklenirse kopya oluşmaz.
 export async function yedekYukle(metin) {

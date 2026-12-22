@@ -1,10 +1,12 @@
 import { ac, veri, koy, sil, yedek, yedekYukle, uid, kucuk, norm, kiyas } from './depo.js';
 import { anlamBul, temizKelime, tdkAdres, kubbeAdres } from './sozluk.js';
 import { resimAc, tuval, sayfayiOku } from './oku.js';
-import { kapak, yeniKapak, kapakTasi, ebruSer, eb } from './ebru.js';
+import { kapak, kapakYaz, kapakTasi, kapakYedek, kapakYukle, kapakSinif, ebruSer, eb, stil } from './kapak.js';
+import { tasarimGovde, tasarimKur } from './tasarim.js';
+import { BOYA } from './renk.js';
 import { camla } from './cam.js';
 
-const SURUM = '4';
+const SURUM = '5';
 const $ = (s, k = document) => k.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const ikon = i => `<svg aria-hidden="true"><use href="#i-${i}"/></svg>`;
@@ -37,7 +39,7 @@ async function dene(is) {
 // ---------- Ekranlar ----------
 const kim = q => q.book || q.author ? `<b>${esc(q.author || q.book)}</b>${esc([q.author && q.book, q.page && 's. ' + q.page].filter(Boolean).join(', '))}` : 'Kitap belirtilmedi';
 const yildiz = (q, sinif) => `<button type="button" class="${sinif}" data-fav="${esc(q.id)}" aria-pressed="${!!q.fav}" aria-label="Favori"><svg class="dolar" aria-hidden="true"><use href="#i-yildiz"/></svg></button>`;
-const kart = q => { const k = kapak(q.book); return `<article class="kart p${k.p}${q.text.length < 90 ? ' kisa' : ''}"><button class="ac" data-alinti="${esc(q.id)}"><q>${esc(q.text)}</q><span class="alt"><span class="minik" ${eb(k)}></span><span>${kim(q)}</span></span></button>${yildiz(q, 'yildiz')}</article>`; };
+const kart = q => { const k = kapak(q.book); return `<article style="${stil(k)}" class="kart renk${q.text.length < 90 ? ' kisa' : ''}"><button class="ac" data-alinti="${esc(q.id)}"><q>${esc(q.text)}</q><span class="alt"><span class="minik" ${eb(k)}></span><span>${kim(q)}</span></span></button>${yildiz(q, 'yildiz')}</article>`; };
 const bos = (b, p, dugme = '') => `<div class="bos"><h2>${b}</h2><p>${p}</p>${dugme}</div>`;
 const yuv = (is, i, ad, ek = '') => `<button type="button" class="yuv cam ${ek}" data-is="${is}" aria-label="${ad}">${ikon(i)}</button>`;
 // Günün alıntısı: gün boyunca aynı kalır; yeterince favori varsa onlardan seçilir
@@ -73,30 +75,30 @@ function kitaplar() {
 }
 const say = x => [x.n && x.n + ' alıntı', x.k && x.k + ' kelime'].filter(Boolean).join(', ');
 
+const etiket = (x, h) => `<${h} class="etiket"><b>${esc(x.ad || 'Kitapsız alıntılar').replace(/-/g, '\u2011')}</b>${x.yazar ? `<span>${esc(x.yazar)}</span>` : ''}</${h}>`;
 const EKRAN = {
   alintilar() {
-    if (!veri.alinti.length) return `<section class="vitrin karsilama p0" data-e="0-1453"><div class="vUst"><h1>İktibas</h1>${yuv('ayarlar', 'ayar', 'Ayarlar', 'koyucam')}</div><div class="soz"><h2>Sevdiğin cümleleri topla</h2><p>Kitabın sayfasını çek, istediğin cümleye dokun. Anlamını bilmediğin kelimelere de sonra buradan bakarsın.</p><div class="ikili"><button class="btn ana" data-is="cek">${ikon('kamera')}Sayfayı çek</button><button class="btn" data-is="yaz">Elle yaz</button></div></div></section>`;
+    if (!veri.alinti.length) return `<section class="vitrin karsilama renk" ${eb({ t: 'ebru', s: 1453, d: 3, r: BOYA[0], b: 0 })}><div class="vUst"><h1>İktibas</h1>${yuv('ayarlar', 'ayar', 'Ayarlar', 'koyucam')}</div><div class="soz"><h2>Sevdiğin cümleleri topla</h2><p>Kitabın sayfasını çek, istediğin cümleye dokun. Anlamını bilmediğin kelimelere de sonra buradan bakarsın.</p><div class="ikili"><button class="btn ana" data-is="cek">${ikon('kamera')}Sayfayı çek</button><button class="btn" data-is="yaz">Elle yaz</button></div></div></section>`;
     const t = new Map(); veri.alinti.forEach(q => (q.tags || []).forEach(x => t.set(x, (t.get(x) || 0) + 1)));
     const cip = (v, ad) => `<button class="cip" data-cip="${esc(v)}" aria-pressed="${sz.cip === v}">${esc(ad)}</button>`;
     const fav = veri.alinti.some(q => q.fav);
     if (sz.cip && (sz.cip === '*' ? !fav : !t.has(sz.cip.slice(1)))) sz.cip = '';
     const g = gunun(), k = kapak(g.book);
     const bas = sz.ac ? `<div class="ust"><input class="ara" id="ara" type="search" enterkeyhint="search" placeholder="Alıntılarda ara" aria-label="Alıntılarda ara" value="${esc(sz.q)}"><button type="button" class="duz" data-is="araKapat">Vazgeç</button></div>`
-      : `<section class="vitrin p${k.p}" ${eb(k)}><div class="vUst"><h1>Bugünün alıntısı</h1>${yuv('araAc', 'ara', 'Alıntılarda ara', 'koyucam')}${yuv('ayarlar', 'ayar', 'Ayarlar', 'koyucam')}</div><button class="vAc${g.text.length > 150 ? ' uzunca' : ''}" data-alinti="${esc(g.id)}"><q>${esc(g.text)}</q><span class="kim">${kim(g)}</span></button></section>`;
+      : `<section class="vitrin renk c-${k.t}" ${eb(k)}><div class="vUst"><h1>Bugünün alıntısı</h1>${yuv('araAc', 'ara', 'Alıntılarda ara', 'koyucam')}${yuv('ayarlar', 'ayar', 'Ayarlar', 'koyucam')}</div><button class="vAc${g.text.length > 150 ? ' uzunca' : ''}" data-alinti="${esc(g.id)}"><q>${esc(g.text)}</q><span class="kim">${kim(g)}</span></button></section>`;
     return bas + `<div class="cipler" role="group" aria-label="Filtre">${cip('', 'Tümü')}${fav ? cip('*', 'Favoriler') : ''}${[...t].sort((a, b) => b[1] - a[1] || kiyas(a[0], b[0])).map(([x]) => cip('#' + x, x)).join('')}<select class="cip" id="sira" aria-label="Sıralama">${[['yeni', 'En yeni'], ['eski', 'En eski'], ['sayfa', 'Kitap sırası']].map(([v, a]) => `<option value="${v}"${sz.sira === v ? ' selected' : ''}>${a}</option>`).join('')}</select></div><div class="dizi" id="sonuc">${alintiListesi()}</div>`;
   },
   kitaplar() {
-    const etiket = (x, h) => `<${h} class="etiket"><b>${esc(x.ad || 'Kitapsız alıntılar').replace(/-/g, '\u2011')}</b>${x.yazar ? `<span>${esc(x.yazar)}</span>` : ''}</${h}>`;
     if (kitap !== null) {
       const x = kitaplar().find(k => k.ad === kitap);
       if (x) {
         const q = veri.alinti.filter(a => (a.book || '') === kitap).sort(sirala.sayfa), w = veri.kelime.filter(k => kitap && k.book === kitap).sort((a, b) => kiyas(a.word, b.word)), k = kapak(kitap);
-        return `<section class="kbas p${k.p}" ${eb(k)}><div class="dugmeler">${yuv('geri', 'geri', 'Kitaplara dön', 'koyucam')}${kitap ? yuv('yeniEbru', 'dondur', 'Kapağa yeni ebru at', 'koyucam') + yuv('kitapDuzen', 'kalem', 'Kitabı düzenle', 'koyucam') : ''}</div><div class="kapak p${k.p}" ${eb(k)}>${etiket(x, 'h1')}</div><p>${say(x)}</p></section><div class="dizi">${q.map(kart).join('')}</div>${w.length ? `<h2 class="bolum">Bu kitaptan kelimeler</h2>${w.map(kelimeSatiri).join('')}` : ''}`;
+        return `<section class="kbas renk" ${eb(k)}><div class="dugmeler">${yuv('geri', 'geri', 'Kitaplara dön', 'koyucam')}${kitap ? yuv('kapakTasarla', 'palet', 'Kapağı tasarla', 'koyucam') + yuv('kitapDuzen', 'kalem', 'Kitabı düzenle', 'koyucam') : ''}</div><div class="${kapakSinif(k)}" ${eb(k)}>${etiket(x, 'h1')}</div><p>${say(x)}</p></section><div class="dizi">${q.map(kart).join('')}</div>${w.length ? `<h2 class="bolum">Bu kitaptan kelimeler</h2>${w.map(kelimeSatiri).join('')}` : ''}`;
       }
       kitap = null;
     }
     const L = kitaplar();
-    return `<div class="ust"><h1>Kitaplar</h1>${yuv('ayarlar', 'ayar', 'Ayarlar')}</div>` + (L.length ? `<div class="raf">${L.map(x => { const k = kapak(x.ad); return `<button class="cilt" data-kitap="${esc(x.ad)}"><span class="kapak p${k.p}" ${eb(k)}>${etiket(x, 'span')}</span><small>${say(x)}</small></button>`; }).join('')}</div>` : bos('Rafın boş', 'Alıntı eklerken yazdığın her kitap, kendi ebru kapağıyla burada yerini alır.'));
+    return `<div class="ust"><h1>Kitaplar</h1>${yuv('ayarlar', 'ayar', 'Ayarlar')}</div>` + (L.length ? `<div class="raf">${L.map(x => { const k = kapak(x.ad); return `<button class="cilt" data-kitap="${esc(x.ad)}"><span class="${kapakSinif(k)}" ${eb(k)}>${etiket(x, 'span')}</span><small>${say(x)}</small></button>`; }).join('')}</div>` : bos('Rafın boş', 'Alıntı eklerken yazdığın her kitap, kendi kapağıyla burada yerini alır.'));
   },
   sozluk() {
     return `<div class="ust"><h1>Sözlük</h1>${yuv('ayarlar', 'ayar', 'Ayarlar')}</div><form id="kform"><input class="ara" id="kara" type="search" enterkeyhint="done" autocapitalize="off" autocomplete="off" placeholder="Kelime yaz: ekle ya da ara" aria-label="Kelime ekle ya da sözlüğümde ara" value="${esc(sz.wq)}"></form><div id="sonuc">${sozlukSonuc()}</div>`;
@@ -124,10 +126,10 @@ function gec(is, ad) {
 
 // ---------- Alt sayfa (tek seferde bir tane; Android geri tuşu kapatır) ----------
 let kirli = null, kapaninca = null;
-function sayfaAc({ baslik, sol = 'Kapat', sag = '', govde, alt = '', tam = false, sinif = '', zemin = '' }) {
+function sayfaAc({ baslik, sol = 'Kapat', sag = '', govde, alt = '', tam = false, sinif = '', zemin = '', renk = '' }) {
   kirli = kapaninca = null;
   ic.innerHTML = `${zemin}<header class="sUst"><button class="duz" type="button" data-kapat>${sol}</button><h2 id="sBaslik">${esc(baslik)}</h2><span>${sag}</span></header><div class="sGov">${govde}</div>${alt ? `<footer class="sAlt">${alt}</footer>` : ''}`;
-  dlg.className = (tam ? 'tam ' : '') + sinif; ebruSer(dlg);
+  dlg.className = (tam ? 'tam ' : '') + sinif; dlg.style.cssText = renk; ebruSer(dlg);
   if (!dlg.open) { history.pushState({ sayfa: 1 }, ''); dlg.showModal(); }
 }
 function kapat(zorla) {
@@ -159,7 +161,7 @@ function alintiAc(id) {
   const metin = esc(q.text).replace(/&#\d+;|[\p{L}\p{M}'’]+/gu, m => m[0] === '&' || temizKelime(m).length < 2 ? m : `<button type="button" class="k${kelimeKaydi(m) ? ' var' : ''}">${m}</button>`);
   const kp = kapak(q.book), dg = (a, i, ad) => `<button type="button" class="yuv cam" data-a="${a}" aria-label="${ad}">${ikon(i)}</button>`;
   sayfaAc({
-    baslik: '', sinif: 'derin p' + kp.p, zemin: `<div class="sZemin" ${eb(kp)}></div>`,
+    baslik: '', sinif: 'derin renk', renk: stil(kp), zemin: `<div class="sZemin" ${eb(kp)}></div>`,
     sol: 'Kapat', sag: `<button type="button" class="yuv cam" data-a="fav" aria-pressed="${!!q.fav}" aria-label="Favori"><svg class="dolar" aria-hidden="true"><use href="#i-yildiz"/></svg></button>${dg('duzenle', 'kalem', 'Düzenle')}`,
     govde: `<div class="orta"><blockquote class="buyuk${q.text.length > 180 ? ' uzunca' : ''}">${metin}</blockquote><p class="kim">${kim(q)}</p>${q.note ? `<p class="notum">${esc(q.note)}</p>` : ''}${q.tags?.length ? `<p class="etk">${q.tags.map(t => '#' + esc(t)).join('  ')}</p>` : ''}</div>`,
     alt: `<div id="kutu" aria-live="polite"></div><div class="eylem"><p>Anlamı için bir kelimeye dokun</p>${dg('paylas', 'paylas', 'Paylaş')}${dg('kopya', 'kopya', 'Kopyala')}${dg('sil', 'sil', 'Alıntıyı sil')}</div>`
@@ -235,7 +237,7 @@ function kelimeAc(id) {
     baslik: '', sag: `<button class="duz" type="button" data-a="duzenle">Düzenle</button>`,
     govde: `<div class="madde" style="margin-top:4px">${maddeBasi(w)}${anlamlar(w) || `<p>${esc(ilkAnlam(w))}.</p>`}${w.context ? `<h4>Bu cümlede</h4><p>${esc(w.context)}</p>` : ''}${w.note ? `<h4>Notum</h4><p class="not">${esc(w.note)}</p>` : ''}
 <div class="islem"><a class="btn" href="${tdkAdres(w.word)}" target="_blank" rel="noopener">TDK'de aç</a>${kubbeDugme(w.word)}${w.tdk?.length && w.kubbealti?.length ? '' : '<button class="btn" data-a="tamamla">Eksik sözlükte ara</button>'}</div></div>
-${w.ctx || kaynak ? `<h2 class="gb">Geçtiği yer</h2><${bagli ? 'button type="button" data-a="alinti"' : 'div'} class="kaynak p${kp.p}">${w.ctx ? `<q>${esc(w.ctx.length > 220 ? w.ctx.slice(0, 220) + '…' : w.ctx)}</q>` : ''}${kaynak ? `<small>${esc(kaynak)}</small>` : ''}</${bagli ? 'button' : 'div'}>` : ''}
+${w.ctx || kaynak ? `<h2 class="gb">Geçtiği yer</h2><${bagli ? 'button type="button" data-a="alinti"' : 'div'} style="${stil(kp)}" class="kaynak renk">${w.ctx ? `<q>${esc(w.ctx.length > 220 ? w.ctx.slice(0, 220) + '…' : w.ctx)}</q>` : ''}${kaynak ? `<small>${esc(kaynak)}</small>` : ''}</${bagli ? 'button' : 'div'}>` : ''}
 <button class="duz sil" style="width:100%;margin-top:10px" data-a="sil">Kelimeyi sil</button>`
   });
   ic.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
@@ -366,6 +368,15 @@ async function fotoOku(img, aci, bag) {
   $('#don').onclick = () => fotoOku(img, (aci + 90) % 360, bag);
 }
 
+// ---------- Kapak tasarımı ----------
+function kapakTasarla() {
+  const ad = kitap, x = kitaplar().find(k => k.ad === ad); if (!ad || !x) return;
+  sayfaAc({ baslik: 'Kapak', sol: 'Vazgeç', sag: '<button class="duz kalin" type="button" id="tKaydet">Kaydet</button>', tam: true, sinif: 'tasarim', govde: tasarimGovde() });
+  const t = tasarimKur($('.tas', ic), kapak(ad), etiket(x, 'div'));
+  kirli = t.degisti;
+  $('#tKaydet').onclick = () => { const eski = kapak(ad), degisti = t.degisti(); if (degisti) kapakYaz(ad, t.al()); kapat(true); if (degisti) bildirim('Kapak kaydedildi', async () => kapakYaz(ad, eski)); };
+}
+
 // ---------- Kitap düzenleme ----------
 function kitapFormu() {
   const eski = kitap, x = kitaplar().find(k => k.ad === eski);
@@ -384,12 +395,13 @@ function kitapFormu() {
 // ---------- Yedek ----------
 async function yukle(metin) {
   let s; try { s = await yedekYukle(metin); } catch { bildirim('Bu yedek okunamadı. Metnin tamamını aldığından emin ol.'); return false; }
+  try { kapakYukle(JSON.parse(metin).covers); } catch {}
   ciz(); bildirim(s[0] + s[1] ? `${s[0]} alıntı ve ${s[1]} kelime yüklendi` : 'Bu yedekteki her şey zaten kayıtlı'); return true;
 }
 $('#yedekDosya').onchange = async e => { const d = e.target.files[0]; e.target.value = ''; if (d) yukle(await d.text()); };
 function yedekIndir() {
   const ad = `iktibas-yedek-${new Date().toLocaleDateString('sv')}.json`, a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([yedek()], { type: 'application/json' })); a.download = ad; a.click();
+  a.href = URL.createObjectURL(new Blob([yedek({ covers: kapakYedek(kitaplar().map(k => k.ad)) })], { type: 'application/json' })); a.download = ad; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000); bildirim('Yedek indirildi');
 }
 function yedekYapistir() {
@@ -404,9 +416,10 @@ function hepsiMetin() {
 }
 
 // ---------- Olaylar ----------
-const IS = { cek: () => fotoSec('kamera', {}), yaz: () => alintiFormu(), kelimeEkle, geri: () => history.back(), kitapDuzen: kitapFormu, yedekIndir, yedekSec: () => $('#yedekDosya').click(), yedekYapistir, metin: hepsiMetin, ayarlar, araAc: () => { sz.ac = true; ciz(); scrollTo(0, 0); $('#ara').focus(); }, araKapat: () => { sz.ac = false; sz.q = ''; ciz(); }, yeniEbru: () => { yeniKapak(kitap); ciz(); } };
+const IS = { cek: () => fotoSec('kamera', {}), yaz: () => alintiFormu(), kelimeEkle, geri: () => history.back(), kitapDuzen: kitapFormu, yedekIndir, yedekSec: () => $('#yedekDosya').click(), yedekYapistir, metin: hepsiMetin, ayarlar, araAc: () => { sz.ac = true; ciz(); scrollTo(0, 0); $('#ara').focus(); }, araKapat: () => { sz.ac = false; sz.q = ''; ciz(); }, kapakTasarla };
 dlg.addEventListener('click', e => { const b = e.target.closest('[data-is]'); if (b) IS[b.dataset.is](); });
 ekran.addEventListener('click', e => {
+  if (kitap && e.target.closest('.kbas .kapak')) return kapakTasarla();
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.alinti) alintiAc(d.alinti);
   else if (d.kelime) kelimeAc(d.kelime);
