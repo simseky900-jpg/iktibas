@@ -1,0 +1,438 @@
+import { ac, veri, koy, sil, yedek, yedekYukle, uid, kucuk, norm, kiyas } from './depo.js';
+import { anlamBul, temizKelime, tdkAdres, kubbeAdres } from './sozluk.js';
+import { resimAc, tuval, sayfayiOku } from './oku.js';
+import { kapak, yeniKapak, kapakTasi, ebruSer, eb } from './ebru.js';
+import { camla } from './cam.js';
+
+const SURUM = '4';
+const $ = (s, k = document) => k.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const ikon = i => `<svg aria-hidden="true"><use href="#i-${i}"/></svg>`;
+const ls = { al(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } }, koy(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const ekran = $('#ekran'), dlg = $('#sayfa'), ic = $('#sIc');
+const etiketler = s => [...new Set(String(s).split(/[,#;]/).map(x => kucuk(x.trim())).filter(Boolean))];
+const ara = (q, ...alan) => !q || kucuk(alan.flat().join(' ')).includes(kucuk(q).trim());
+
+let sekme = 'alintilar', kitap = null;
+const sz = { q: '', cip: '', sira: 'yeni', wq: '', ac: false };
+
+// ---------- Bildirim ----------
+const bld = $('#bildirim'); let bldT, geriAl;
+if (!bld.showPopover) { // eski tarayıcı: açık alt sayfanın içinde de görünsün diye oraya taşınır
+  bld.hidden = true;
+  bld.showPopover = () => { (dlg.open ? dlg : document.body).append(bld); bld.classList.add('acik'); bld.hidden = false; };
+  bld.hidePopover = () => { document.body.append(bld); bld.classList.remove('acik'); bld.hidden = true; };
+}
+function bildirim(m, geri) {
+  geriAl = geri; $('span', bld).textContent = m; $('button', bld).hidden = !geri;
+  try { bld.hidePopover(); } catch {}
+  bld.showPopover(); clearTimeout(bldT); bldT = setTimeout(() => { try { bld.hidePopover(); } catch {} }, geri ? 6000 : 2600);
+}
+$('button', bld).onclick = () => { bld.hidePopover(); dene(geriAl); };
+async function dene(is) {
+  try { await is(); ciz(); return true; }
+  catch (e) { console.error(e); bildirim('Kaydedilemedi. Cihazda boş yer olduğundan emin ol.'); return false; }
+}
+
+// ---------- Ekranlar ----------
+const kim = q => q.book || q.author ? `<b>${esc(q.author || q.book)}</b>${esc([q.author && q.book, q.page && 's. ' + q.page].filter(Boolean).join(', '))}` : 'Kitap belirtilmedi';
+const yildiz = (q, sinif) => `<button type="button" class="${sinif}" data-fav="${esc(q.id)}" aria-pressed="${!!q.fav}" aria-label="Favori"><svg class="dolar" aria-hidden="true"><use href="#i-yildiz"/></svg></button>`;
+const kart = q => { const k = kapak(q.book); return `<article class="kart p${k.p}${q.text.length < 90 ? ' kisa' : ''}"><button class="ac" data-alinti="${esc(q.id)}"><q>${esc(q.text)}</q><span class="alt"><span class="minik" ${eb(k)}></span><span>${kim(q)}</span></span></button>${yildiz(q, 'yildiz')}</article>`; };
+const bos = (b, p, dugme = '') => `<div class="bos"><h2>${b}</h2><p>${p}</p>${dugme}</div>`;
+const yuv = (is, i, ad, ek = '') => `<button type="button" class="yuv cam ${ek}" data-is="${is}" aria-label="${ad}">${ikon(i)}</button>`;
+// Günün alıntısı: gün boyunca aynı kalır; yeterince favori varsa onlardan seçilir
+function gunun() {
+  const f = veri.alinti.filter(q => q.fav), h = (f.length > 2 ? f : veri.alinti).slice().sort((a, b) => a.created - b.created), n = new Date();
+  return h[Math.floor(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) / 864e5) % h.length];
+}
+const sirala = { yeni: (a, b) => b.created - a.created, eski: (a, b) => a.created - b.created, sayfa: (a, b) => kiyas(a.book || '~', b.book || '~') || (parseFloat(a.page) || 1e9) - (parseFloat(b.page) || 1e9) || a.created - b.created };
+
+function alintiListesi() {
+  const L = veri.alinti.filter(q => (!sz.cip || (sz.cip === '*' ? q.fav : q.tags?.includes(sz.cip.slice(1)))) && ara(sz.q, q.text, q.book, q.author, q.note, q.tags || [])).sort(sirala[sz.sira]);
+  return L.length ? L.map(kart).join('') : bos('Eşleşen alıntı yok', 'Başka bir kelimeyle ara ya da filtreyi kaldır.');
+}
+function kelimeListesi() {
+  const L = veri.kelime.filter(w => ara(sz.wq, w.word, w.asked, w.tdk || [], w.kubbealti || [], w.general || [], w.note, w.book)).sort((a, b) => kiyas(a.word, b.word));
+  if (!L.length) return '';
+  const harf = w => (w.word[0] || '#').toLocaleUpperCase('tr'), g = Map.groupBy ? Map.groupBy(L, harf) : L.reduce((m, w) => m.set(harf(w), [...(m.get(harf(w)) || []), w]), new Map());
+  return '<div class="harfler">' + [...g].map(([h, l]) => `<section class="harf"><h2>${esc(h)}</h2><div>${l.map(kelimeSatiri).join('')}</div></section>`).join('') + '</div>';
+}
+// Yazılan kelime sözlükte yoksa en üstte ekleme satırı çıkar; tek alan hem arar hem ekler
+function sozlukSonuc() {
+  const w = temizKelime(sz.wq), ekle = w.length > 1 && !kelimeKaydi(w) ? `<button class="yeniK" data-yeni="${esc(w)}">${ikon('arti')}<span>“${esc(w)}” kelimesini ekle<small>Anlamı TDK ve Kubbealtı'ndan gelir</small></span></button>` : '';
+  return ekle + (veri.kelime.length ? kelimeListesi() || (ekle ? '' : bos('Eşleşen kelime yok', 'Başka bir kelime yaz.')) : ekle ? '' : bos('Kendi lügatini kur', 'Merak ettiğin kelimeyi yukarıya yaz. Anlamı TDK ve Kubbealtı\'ndan gelir.'));
+}
+const ilkAnlam = w => [...(w.kubbealti || []), ...(w.tdk || []), ...(w.general || [])][0] || (w.status === 'new' ? 'Anlamı internete bağlanınca aranacak' : 'Anlam eklenmedi');
+const kelimeSatiri = w => `<button class="kel" data-kelime="${esc(w.id)}"><b>${esc(w.word)}</b>${w.ottoman ? `<span class="ar" dir="rtl" lang="ar">${esc(w.ottoman.split(' – ')[0])}</span>` : ''}<small>${esc(ilkAnlam(w))}</small></button>`;
+function kitaplar() {
+  const m = new Map();
+  const al = b => m.get(b) || m.set(b, { ad: b, yazar: '', n: 0, k: 0, son: 0 }).get(b);
+  for (const q of veri.alinti) { const x = al(q.book || ''); x.n++; if (q.author && q.created >= x.son) x.yazar = q.author; x.son = Math.max(x.son, q.created); }
+  for (const w of veri.kelime) if (w.book) { const x = al(w.book); x.k++; x.son = Math.max(x.son, w.created); }
+  return [...m.values()].sort((a, b) => !a.ad - !b.ad || b.son - a.son);
+}
+const say = x => [x.n && x.n + ' alıntı', x.k && x.k + ' kelime'].filter(Boolean).join(', ');
+
+const EKRAN = {
+  alintilar() {
+    if (!veri.alinti.length) return `<section class="vitrin karsilama p0" data-e="0-1453"><div class="vUst"><h1>İktibas</h1>${yuv('ayarlar', 'ayar', 'Ayarlar', 'koyucam')}</div><div class="soz"><h2>Sevdiğin cümleleri topla</h2><p>Kitabın sayfasını çek, istediğin cümleye dokun. Anlamını bilmediğin kelimelere de sonra buradan bakarsın.</p><div class="ikili"><button class="btn ana" data-is="cek">${ikon('kamera')}Sayfayı çek</button><button class="btn" data-is="yaz">Elle yaz</button></div></div></section>`;
+    const t = new Map(); veri.alinti.forEach(q => (q.tags || []).forEach(x => t.set(x, (t.get(x) || 0) + 1)));
+    const cip = (v, ad) => `<button class="cip" data-cip="${esc(v)}" aria-pressed="${sz.cip === v}">${esc(ad)}</button>`;
+    const fav = veri.alinti.some(q => q.fav);
+    if (sz.cip && (sz.cip === '*' ? !fav : !t.has(sz.cip.slice(1)))) sz.cip = '';
+    const g = gunun(), k = kapak(g.book);
+    const bas = sz.ac ? `<div class="ust"><input class="ara" id="ara" type="search" enterkeyhint="search" placeholder="Alıntılarda ara" aria-label="Alıntılarda ara" value="${esc(sz.q)}"><button type="button" class="duz" data-is="araKapat">Vazgeç</button></div>`
+      : `<section class="vitrin p${k.p}" ${eb(k)}><div class="vUst"><h1>Bugünün alıntısı</h1>${yuv('araAc', 'ara', 'Alıntılarda ara', 'koyucam')}${yuv('ayarlar', 'ayar', 'Ayarlar', 'koyucam')}</div><button class="vAc${g.text.length > 150 ? ' uzunca' : ''}" data-alinti="${esc(g.id)}"><q>${esc(g.text)}</q><span class="kim">${kim(g)}</span></button></section>`;
+    return bas + `<div class="cipler" role="group" aria-label="Filtre">${cip('', 'Tümü')}${fav ? cip('*', 'Favoriler') : ''}${[...t].sort((a, b) => b[1] - a[1] || kiyas(a[0], b[0])).map(([x]) => cip('#' + x, x)).join('')}<select class="cip" id="sira" aria-label="Sıralama">${[['yeni', 'En yeni'], ['eski', 'En eski'], ['sayfa', 'Kitap sırası']].map(([v, a]) => `<option value="${v}"${sz.sira === v ? ' selected' : ''}>${a}</option>`).join('')}</select></div><div class="dizi" id="sonuc">${alintiListesi()}</div>`;
+  },
+  kitaplar() {
+    const etiket = (x, h) => `<${h} class="etiket"><b>${esc(x.ad || 'Kitapsız alıntılar').replace(/-/g, '\u2011')}</b>${x.yazar ? `<span>${esc(x.yazar)}</span>` : ''}</${h}>`;
+    if (kitap !== null) {
+      const x = kitaplar().find(k => k.ad === kitap);
+      if (x) {
+        const q = veri.alinti.filter(a => (a.book || '') === kitap).sort(sirala.sayfa), w = veri.kelime.filter(k => kitap && k.book === kitap).sort((a, b) => kiyas(a.word, b.word)), k = kapak(kitap);
+        return `<section class="kbas p${k.p}" ${eb(k)}><div class="dugmeler">${yuv('geri', 'geri', 'Kitaplara dön', 'koyucam')}${kitap ? yuv('yeniEbru', 'dondur', 'Kapağa yeni ebru at', 'koyucam') + yuv('kitapDuzen', 'kalem', 'Kitabı düzenle', 'koyucam') : ''}</div><div class="kapak p${k.p}" ${eb(k)}>${etiket(x, 'h1')}</div><p>${say(x)}</p></section><div class="dizi">${q.map(kart).join('')}</div>${w.length ? `<h2 class="bolum">Bu kitaptan kelimeler</h2>${w.map(kelimeSatiri).join('')}` : ''}`;
+      }
+      kitap = null;
+    }
+    const L = kitaplar();
+    return `<div class="ust"><h1>Kitaplar</h1>${yuv('ayarlar', 'ayar', 'Ayarlar')}</div>` + (L.length ? `<div class="raf">${L.map(x => { const k = kapak(x.ad); return `<button class="cilt" data-kitap="${esc(x.ad)}"><span class="kapak p${k.p}" ${eb(k)}>${etiket(x, 'span')}</span><small>${say(x)}</small></button>`; }).join('')}</div>` : bos('Rafın boş', 'Alıntı eklerken yazdığın her kitap, kendi ebru kapağıyla burada yerini alır.'));
+  },
+  sozluk() {
+    return `<div class="ust"><h1>Sözlük</h1>${yuv('ayarlar', 'ayar', 'Ayarlar')}</div><form id="kform"><input class="ara" id="kara" type="search" enterkeyhint="done" autocapitalize="off" autocomplete="off" placeholder="Kelime yaz: ekle ya da ara" aria-label="Kelime ekle ya da sözlüğümde ara" value="${esc(sz.wq)}"></form><div id="sonuc">${sozlukSonuc()}</div>`;
+  }
+};
+function ayarlar() {
+  sayfaAc({ baslik: 'Ayarlar', govde: `<div class="ikili"><button class="btn" data-is="yedekIndir">Yedeği kaydet</button><button class="btn" data-is="yedekSec">Yedek yükle</button><button class="btn" data-is="yedekYapistir">Yedek yapıştır</button><button class="btn" data-is="metin">Metni kopyala</button></div><p class="dip">${veri.alinti.length} alıntı ve ${veri.kelime.length} kelime yalnızca bu cihazda duruyor. Telefon değiştirmeden önce yedeğini kaydet. Eski İktibas'taki “Yedeği kopyala” ile aldığın yedek de burada açılır.</p><p class="dip">Kelime anlamları <a href="https://sozluk.gov.tr" target="_blank" rel="noopener">TDK Güncel Türkçe Sözlük</a>'ten ve <a href="https://lugatim.com" target="_blank" rel="noopener">Kubbealtı Lugatı</a>'ndan alınır. İktibas bu kurumların resmî uygulaması değildir. Fotoğraflar cihazında, açık kaynaklı Tesseract ile okunur.</p><p class="dip"><a href="gizlilik.html">Gizlilik</a>, sürüm ${SURUM}</p>` });
+}
+const SIRA = ['alintilar', 'kitaplar', 'sozluk'];
+function ciz() {
+  ekran.innerHTML = EKRAN[sekme](); ebruSer(ekran);
+  document.querySelectorAll('.tab').forEach(t => t.dataset.tab === sekme ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current'));
+  $('.tabbar').style.setProperty('--i', SIRA.indexOf(sekme));
+  const ad = sekme === 'sozluk' ? 'Kelime ekle' : 'Alıntı ekle';
+  $('#ekle').setAttribute('aria-label', ad); $('#ekle span').textContent = ad;
+}
+const listele = h => { $('#sonuc').innerHTML = h; ebruSer(ekran); };
+// Kitap açılıp kapanırken kapak raftan büyür, rafa geri döner
+const kapakBul = ad => [...ekran.querySelectorAll('[data-kitap]')].find(x => x.dataset.kitap === ad)?.querySelector('.kapak');
+function gec(is, ad) {
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return is();
+  const el = kapakBul(ad); if (el) el.style.viewTransitionName = 'kapak';
+  document.startViewTransition(() => { is(); const y = kapakBul(ad); if (y) y.style.viewTransitionName = 'kapak'; }).finished.finally(() => { const y = kapakBul(ad); if (y) y.style.viewTransitionName = ''; });
+}
+
+// ---------- Alt sayfa (tek seferde bir tane; Android geri tuşu kapatır) ----------
+let kirli = null, kapaninca = null;
+function sayfaAc({ baslik, sol = 'Kapat', sag = '', govde, alt = '', tam = false, sinif = '', zemin = '' }) {
+  kirli = kapaninca = null;
+  ic.innerHTML = `${zemin}<header class="sUst"><button class="duz" type="button" data-kapat>${sol}</button><h2 id="sBaslik">${esc(baslik)}</h2><span>${sag}</span></header><div class="sGov">${govde}</div>${alt ? `<footer class="sAlt">${alt}</footer>` : ''}`;
+  dlg.className = (tam ? 'tam ' : '') + sinif; ebruSer(dlg);
+  if (!dlg.open) { history.pushState({ sayfa: 1 }, ''); dlg.showModal(); }
+}
+function kapat(zorla) {
+  if (!dlg.open) return;
+  if (!zorla && kirli?.() && !confirm('Değişiklikler kaydedilmedi. Yine de kapatılsın mı?')) return;
+  kirli = null; history.back();
+}
+function kapandi() { kapaninca?.(); kapaninca = null; dlg.style.removeProperty('--cek'); dlg.close(); if (bld.classList.contains('acik')) document.body.append(bld); ic.innerHTML = ''; ciz(); }
+addEventListener('popstate', () => {
+  if (dlg.open) {
+    if (kirli?.() && !confirm('Değişiklikler kaydedilmedi. Yine de kapatılsın mı?')) { history.pushState({ sayfa: 1 }, ''); return; }
+    kapandi();
+  } else if (kitap !== null) { const ad = kitap; kitap = null; gec(ciz, ad); }
+});
+dlg.addEventListener('cancel', e => { e.preventDefault(); kapat(); });
+dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-kapat]')) kapat(); });
+{ // üstten aşağı çekerek kapatma
+  let y0 = null, dy = 0;
+  ic.addEventListener('pointerdown', e => { if (e.target.closest('.sUst') && !e.target.closest('button')) { y0 = e.clientY; dy = 0; ic.setPointerCapture(e.pointerId); } });
+  ic.addEventListener('pointermove', e => { if (y0 !== null) { dy = Math.max(0, e.clientY - y0); dlg.style.setProperty('--cek', dy + 'px'); } });
+  const birak = () => { if (y0 === null) return; y0 = null; dlg.style.removeProperty('--cek'); if (dy > 110) kapat(); };
+  ic.addEventListener('pointerup', birak); ic.addEventListener('pointercancel', () => { dy = 0; birak(); });
+}
+
+// ---------- Alıntı ayrıntısı ----------
+const kelimeKaydi = t => { const n = norm(temizKelime(t)); return n && veri.kelime.find(w => norm(w.asked) === n || norm(w.word) === n); };
+function alintiAc(id) {
+  const q = veri.alinti.find(x => x.id === id); if (!q) return;
+  const metin = esc(q.text).replace(/&#\d+;|[\p{L}\p{M}'’]+/gu, m => m[0] === '&' || temizKelime(m).length < 2 ? m : `<button type="button" class="k${kelimeKaydi(m) ? ' var' : ''}">${m}</button>`);
+  const kp = kapak(q.book), dg = (a, i, ad) => `<button type="button" class="yuv cam" data-a="${a}" aria-label="${ad}">${ikon(i)}</button>`;
+  sayfaAc({
+    baslik: '', sinif: 'derin p' + kp.p, zemin: `<div class="sZemin" ${eb(kp)}></div>`,
+    sol: 'Kapat', sag: `<button type="button" class="yuv cam" data-a="fav" aria-pressed="${!!q.fav}" aria-label="Favori"><svg class="dolar" aria-hidden="true"><use href="#i-yildiz"/></svg></button>${dg('duzenle', 'kalem', 'Düzenle')}`,
+    govde: `<div class="orta"><blockquote class="buyuk${q.text.length > 180 ? ' uzunca' : ''}">${metin}</blockquote><p class="kim">${kim(q)}</p>${q.note ? `<p class="notum">${esc(q.note)}</p>` : ''}${q.tags?.length ? `<p class="etk">${q.tags.map(t => '#' + esc(t)).join('  ')}</p>` : ''}</div>`,
+    alt: `<div id="kutu" aria-live="polite"></div><div class="eylem"><p>Anlamı için bir kelimeye dokun</p>${dg('paylas', 'paylas', 'Paylaş')}${dg('kopya', 'kopya', 'Kopyala')}${dg('sil', 'sil', 'Alıntıyı sil')}</div>`
+  });
+  $('.sGov', ic).onclick = e => {
+    const k = e.target.closest('.k');
+    if (!k) { aramaNo++; $('#kutu').innerHTML = ''; ic.querySelectorAll('.k.sec').forEach(x => x.classList.remove('sec')); }
+    else {
+      ic.querySelectorAll('.k.sec').forEach(x => x.classList.remove('sec')); k.classList.add('sec');
+      kelimeKutusu($('#kutu'), k.textContent, { quoteId: q.id, book: q.book, page: q.page, ctx: q.text }, () => k.classList.add('var'));
+      setTimeout(() => k.isConnected && k.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 400);
+    }
+  };
+  const yazi = `“${q.text}”\n— ${[q.author, q.book].filter(Boolean).join(', ') || 'Kaynak belirtilmedi'}${q.page ? ', s. ' + q.page : ''}`;
+  ic.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+    const a = b.dataset.a;
+    if (a === 'duzenle') alintiFormu(q);
+    else if (a === 'fav') { const y = { ...veri.alinti.find(x => x.id === q.id) }; y.fav = !y.fav; if (await dene(() => koy('alinti', y))) { q.fav = y.fav; b.setAttribute('aria-pressed', y.fav); } }
+    else if (a === 'kopya' || (a === 'paylas' && !navigator.share)) kopyala(yazi, 'Alıntı kopyalandı');
+    else if (a === 'paylas') navigator.share({ text: yazi }).catch(() => {});
+    else if (await dene(() => sil('alinti', q.id))) { kapat(true); bildirim('Alıntı silindi', () => koy('alinti', q)); }
+  });
+}
+async function kopyala(t, m) { try { await navigator.clipboard.writeText(t); bildirim(m); } catch { bildirim('Kopyalanamadı. Metni seçip kopyalamayı dene.'); } }
+
+// ---------- Kelime ----------
+const anlamlar = w => [['Kubbealtı Lugatı', w.kubbealti], ['TDK Güncel Türkçe Sözlük', w.tdk], ['Genel anlam', w.general]].filter(x => x[1]?.length).map(([b, l]) => `<h4>${b}</h4><ol>${l.map(a => `<li>${esc(String(a).replace(/^\s*\d+[.)]\s*/, ''))}</li>`).join('')}</ol>`).join('');
+const maddeBasi = w => `<div class="bas"><h3>${esc(w.word)}</h3>${w.ottoman ? `<span class="ar" dir="rtl" lang="ar">${esc(w.ottoman)}</span>` : ''}${w.origin ? `<small>${esc(w.origin)}</small>` : ''}</div>`;
+const kubbeDugme = w => `<a class="btn" href="${kubbeAdres(w)}" target="_blank" rel="noopener">Kubbealtı'nda aç</a>`;
+const yeniKelime = (w, asked, ctx, status) => ({ id: uid(), word: w.word, asked, ottoman: w.ottoman || '', origin: w.origin || '', kubbealti: w.kubbealti || [], tdk: w.tdk || [], general: [], context: '', note: '', quoteId: '', book: '', page: '', ctx: '', ...ctx, status, created: Date.now() });
+
+let aramaNo = 0;
+const eksikNotu = s => s.ulasilamayan?.length ? `<p class="ipucu">${s.ulasilamayan.join(' ve ')} sözlüğüne şu an ulaşılamadı.</p>` : '';
+async function kelimeKutusu(el, ham, ctx, eklendi = () => {}, oto = false) {
+  const no = ++aramaNo, w = temizKelime(ham);
+  if (w.length < 2) { el.innerHTML = ''; return; }
+  const ciz = h => { el.innerHTML = `<div class="madde">${h}</div>`; };
+  const ekle = async (k, durum) => {
+    const eski = veri.kelime.find(x => norm(x.word) === norm(k.word));
+    if (!eski && !await dene(() => koy('kelime', yeniKelime(k, w, ctx, durum)))) return null;
+    const o = eski || veri.kelime.at(-1);
+    eklendi(); bildirim(eski ? `“${k.word}” zaten sözlüğünde` : `“${k.word}” sözlüğüne eklendi`, eski ? null : async () => { await sil('kelime', o.id); el.innerHTML = ''; });
+    return o;
+  };
+  const kayit = kelimeKaydi(w);
+  if (kayit && (kayit.tdk?.length || kayit.kubbealti?.length || kayit.general?.length)) return ciz(maddeBasi(kayit) + anlamlar(kayit) + `<div class="islem">${kubbeDugme(kayit.word)}</div><p class="ipucu">Sözlüğünde kayıtlı.</p>`);
+  ciz(`<p class="don">“${esc(w)}” TDK ve Kubbealtı'nda aranıyor</p>`);
+  let s, hata = false;
+  try { s = await anlamBul(w); } catch { hata = true; }
+  if (no !== aramaNo || !el.isConnected) return;
+  if (s) {
+    const varMi = veri.kelime.some(x => norm(x.word) === norm(s.word));
+    if (oto) { await ekle(s, 'ok'); if (el.isConnected) ciz(maddeBasi(s) + anlamlar(s) + eksikNotu(s) + `<p class="ipucu">${varMi ? 'Zaten sözlüğünde.' : 'Sözlüğüne eklendi.'}</p>`); return; }
+    ciz(maddeBasi(s) + anlamlar(s) + eksikNotu(s) + `<div class="islem"><button class="btn${varMi ? '' : ' ana'}" data-ekle${varMi ? ' disabled' : ''}>${varMi ? 'Sözlüğünde' : 'Sözlüğüme ekle'}</button>${kubbeDugme(s.word)}</div>`);
+    $('[data-ekle]', el).onclick = async e => { if (await ekle(s, 'ok') && el.isConnected) { e.target.disabled = true; e.target.textContent = 'Eklendi'; } };
+  } else {
+    ciz(`<div class="bas"><h3>${esc(w)}</h3></div><p>${hata ? 'Sözlüklere ulaşılamadı. Eklersen anlamı internete bağlanınca aranır.' : 'TDK\'de de Kubbealtı\'nda da bulunamadı. Yazımını kontrol et ya da kelimeyi yalın haliyle yaz.'}</p>
+<div class="islem"><button class="btn ana" data-ekle>${hata ? 'Sözlüğüme ekle' : 'Anlamını kendim yazayım'}</button>${''}</div>`);
+    $('[data-ekle]', el).onclick = async () => { const k = await ekle({ word: w }, hata ? 'new' : 'manual'); if (k && !hata) kelimeFormu(k); };
+  }
+}
+function kelimeEkle(ilk) {
+  sayfaAc({
+    baslik: 'Kelime ekle', tam: true, govde: `<form id="kf"><input class="ara" id="kw" autocapitalize="off" autocomplete="off" enterkeyhint="search" placeholder="Kelime" aria-label="Kelime" style="font-size:1.25rem"><button class="btn ana" style="width:100%;margin-top:10px">Bul ve ekle</button></form><div id="kutu" aria-live="polite"></div>`
+  });
+  $('#kf').onsubmit = e => { e.preventDefault(); if (temizKelime($('#kw').value).length < 2) return $('#kw').focus(); $('#kw').blur(); kelimeKutusu($('#kutu'), $('#kw').value, {}, () => {}, true); };
+  if (typeof ilk === 'string') { $('#kw').value = ilk; $('#kf').requestSubmit(); sz.wq = ''; } else $('#kw').focus();
+}
+function kelimeAc(id) {
+  const w = veri.kelime.find(x => x.id === id); if (!w) return;
+  const kaynak = [w.book, w.page && 's. ' + w.page].filter(Boolean).join(', '), bagli = veri.alinti.some(q => q.id === w.quoteId), kp = kapak(w.book);
+  sayfaAc({
+    baslik: '', sag: `<button class="duz" type="button" data-a="duzenle">Düzenle</button>`,
+    govde: `<div class="madde" style="margin-top:4px">${maddeBasi(w)}${anlamlar(w) || `<p>${esc(ilkAnlam(w))}.</p>`}${w.context ? `<h4>Bu cümlede</h4><p>${esc(w.context)}</p>` : ''}${w.note ? `<h4>Notum</h4><p class="not">${esc(w.note)}</p>` : ''}
+<div class="islem"><a class="btn" href="${tdkAdres(w.word)}" target="_blank" rel="noopener">TDK'de aç</a>${kubbeDugme(w.word)}${w.tdk?.length && w.kubbealti?.length ? '' : '<button class="btn" data-a="tamamla">Eksik sözlükte ara</button>'}</div></div>
+${w.ctx || kaynak ? `<h2 class="gb">Geçtiği yer</h2><${bagli ? 'button type="button" data-a="alinti"' : 'div'} class="kaynak p${kp.p}">${w.ctx ? `<q>${esc(w.ctx.length > 220 ? w.ctx.slice(0, 220) + '…' : w.ctx)}</q>` : ''}${kaynak ? `<small>${esc(kaynak)}</small>` : ''}</${bagli ? 'button' : 'div'}>` : ''}
+<button class="duz sil" style="width:100%;margin-top:10px" data-a="sil">Kelimeyi sil</button>`
+  });
+  ic.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+    const a = b.dataset.a;
+    if (a === 'duzenle') kelimeFormu(w);
+    else if (a === 'alinti') alintiAc(w.quoteId);
+    else if (a === 'tamamla') {
+      b.disabled = true; b.textContent = 'Aranıyor';
+      const s = await anlamBul(w.word).catch(() => null), y = s && doldur(w, s);
+      if (y && await dene(() => koy('kelime', y)) && b.isConnected) { kelimeAc(w.id); bildirim('Anlam eklendi'); }
+      else if (b.isConnected) { b.disabled = false; b.textContent = 'Eksik sözlükte ara'; bildirim(s ? 'Diğer sözlükte bulunamadı' : 'Sözlüklere ulaşılamadı'); }
+    }
+    else if (await dene(() => sil('kelime', w.id))) { kapat(true); bildirim('Kelime silindi', () => koy('kelime', w)); }
+  });
+}
+const alan = (id, ad, deger, ek = '', g = '') => `<label class="kutu ${g}"><span>${ad}</span><input class="alan" id="${id}" value="${esc(deger)}" autocomplete="off" ${ek}></label>`;
+const metinAlani = (id, ad, deger, ek = '') => `<label class="kutu"><span>${ad}</span><textarea class="alan" id="${id}" ${ek}>${esc(deger)}</textarea></label>`;
+const KAYDET = '<button class="duz kalin" type="submit" form="form">Kaydet</button>';
+const degisti = () => { const f = $('#form'), h = f && [...f.elements].map(x => x.value).join('\0'); return () => !!$('#form') && [...$('#form').elements].map(x => x.value).join('\0') !== h; };
+function kelimeFormu(w) {
+  sayfaAc({
+    baslik: 'Kelimeyi düzenle', sol: 'Vazgeç', sag: KAYDET, tam: true, govde: `<form id="form" class="alanlar">${alan('w1', 'Kelime', w.word, 'required', 'o')}${alan('w2', 'Osmanlıca', w.ottoman, 'dir="rtl"', 'o')}${alan('w3', 'Köken', w.origin)}${metinAlani('w7', 'Kubbealtı anlamı, her satıra bir tane', (w.kubbealti || []).join('\n'))}${metinAlani('w6', 'TDK anlamı, her satıra bir tane', (w.tdk?.length ? w.tdk : w.general || []).join('\n'))}${metinAlani('w8', 'Not', w.note)}${alan('w4', 'Kitap', w.book, '', 'y')}${alan('w5', 'Sayfa', w.page, 'inputmode="numeric"', 'u')}</form>`
+  });
+  kirli = degisti();
+  const v = i => $('#w' + i).value.trim(), satir = i => v(i).split('\n').map(x => x.trim()).filter(Boolean);
+  $('#form').onsubmit = async e => {
+    e.preventDefault(); if (!v(1)) return;
+    // Elle yazılan anlam TDK başlığı altında görünmesin: metin değiştiyse genel anlama geçer
+    const m = satir(6), ayni = m.join('\n') === (w.tdk || []).join('\n');
+    if (await dene(() => koy('kelime', { ...w, word: v(1), ottoman: v(2), origin: v(3), book: v(4), page: v(5), tdk: ayni ? w.tdk : [], general: ayni ? w.general : m, kubbealti: satir(7), note: v(8), status: 'ok', updated: Date.now() }))) { kapat(true); bildirim('Kelime kaydedildi'); }
+  };
+}
+// Yalnızca boş alanları doldurur; elle yazılanlara dokunmaz. Yeni bir şey yoksa null.
+function doldur(w, s) {
+  const y = { ...w }; let n = 0;
+  for (const a of ['tdk', 'kubbealti']) if (!w[a]?.length && s[a].length) { y[a] = s[a]; n++; }
+  if (!n) return null;
+  y.ottoman ||= s.ottoman; y.origin ||= s.origin; y.status = 'ok'; return y;
+}
+// Çevrimdışı eklenen kelimelerin anlamını bağlantı gelince tamamlar
+let tamamlaniyor = false;
+async function eksikleriTamamla() {
+  if (tamamlaniyor || !navigator.onLine) return; tamamlaniyor = true;
+  try {
+    for (const w of veri.kelime.filter(x => x.status === 'new')) {
+      const s = await anlamBul(w.asked || w.word), g = veri.kelime.find(x => x.id === w.id);
+      if (g?.status === 'new') await koy('kelime', s ? { ...doldur(g, s) || g, word: s.word, status: 'ok' } : { ...g, status: 'none' });
+    }
+    if (!dlg.open && sekme === 'sozluk' && document.activeElement?.id !== 'kara') ciz();
+  } catch {} finally { tamamlaniyor = false; }
+}
+addEventListener('online', eksikleriTamamla);
+
+// ---------- Alıntı ekleme / düzenleme ----------
+function alintiFormu(q, on) {
+  const yeni = !q, son = ls.al('iktibas-son'), t = on || q || { ...son, ...ls.al('iktibas-taslak') };
+  const kt = kitaplar().filter(k => k.ad), son6 = [...new Set([...veri.alinti].sort(sirala.yeni).flatMap(x => x.tags || []))].slice(0, 12);
+  sayfaAc({
+    baslik: yeni ? 'Yeni alıntı' : 'Alıntıyı düzenle', sol: 'Vazgeç', sag: KAYDET, tam: true,
+    govde: `<form id="form"><textarea class="alan metin" id="f1" aria-label="Alıntı" placeholder="Cümleyi buraya yaz">${esc(t.text)}</textarea>
+<div class="ikili"><button class="btn ana" type="button" data-foto="kamera">${ikon('kamera')}Sayfayı çek</button><button class="btn" type="button" data-foto="galeri">${ikon('galeri')}Galeri</button></div>
+<div class="alanlar">${alan('f2', 'Kitap', t.book, 'list="kl"')}${alan('f3', 'Yazar', t.author, '', 'y')}${alan('f4', 'Sayfa', t.page, 'inputmode="numeric"', 'u')}${alan('f5', 'Etiketler', Array.isArray(t.tags) ? t.tags.join(', ') : t.tags, 'autocapitalize="off" placeholder="aşk, zaman"')}${metinAlani('f6', 'Not', t.note, 'rows="1" style="min-height:28px"')}</div>
+<div class="cipler" id="oner" style="margin-inline:0;padding:0">${son6.map(x => `<button type="button" class="cip" data-et="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+<datalist id="kl">${kt.map(k => `<option value="${esc(k.ad)}">`).join('')}</datalist></form>`
+  });
+  const v = i => $('#f' + i).value.trim();
+  const oku = () => ({ text: v(1), book: v(2), author: v(3), page: v(4), tags: v(5), note: v(6) });
+  if (yeni) $('#form').oninput = () => { const o = oku(); ls.koy('iktibas-taslak', o.text ? o : {}); }; // yarım kalan yeni alıntı kaybolmaz
+  else kirli = on ? () => true : degisti();
+  $('#f2').onchange = () => { const k = kt.find(x => x.ad === v(2)); if (k?.yazar) $('#f3').value = k.yazar; };
+  $('#oner').onclick = e => { const b = e.target.closest('[data-et]'); if (b) { $('#f5').value = [...new Set([...etiketler(v(5)), b.dataset.et])].join(', '); $('#form').oninput?.(); } };
+  ic.querySelectorAll('[data-foto]').forEach(b => b.onclick = () => fotoSec(b.dataset.foto, { q, form: oku() }));
+  $('#form').onsubmit = async e => {
+    e.preventDefault();
+    const o = oku(); if (!o.text) { bildirim('Önce bir cümle ekle'); return $('#f1').focus(); }
+    const k = { id: q?.id || uid(), ...o, tags: etiketler(o.tags), fav: !!q?.fav, created: q?.created || Date.now(), updated: Date.now() };
+    if (await dene(() => koy('alinti', k))) {
+      if (yeni) { ls.koy('iktibas-son', { book: k.book, author: k.author }); ls.koy('iktibas-taslak', {}); sz.q = sz.cip = ''; ciz(); }
+      kapat(true); bildirim(yeni ? 'Alıntı kaydedildi' : 'Değişiklikler kaydedildi');
+    }
+  };
+}
+
+// ---------- Fotoğraftan okuma ----------
+let fotoBag = null;
+function fotoSec(nereden, bag) { fotoBag = bag; $('#' + nereden).click(); }
+for (const id of ['kamera', 'galeri']) $('#' + id).onchange = async e => {
+  const d = e.target.files[0]; e.target.value = ''; if (!d) return;
+  try { fotoOku(await resimAc(d), 0, fotoBag || {}); } catch { bildirim('Bu fotoğraf açılamadı. Başka bir fotoğraf dene.'); }
+};
+async function fotoOku(img, aci, bag) {
+  let iptal = false;
+  const forma = (ek, sayfa) => {
+    iptal = true; const f = bag.form || { ...ls.al('iktibas-son'), ...ls.al('iktibas-taslak') };
+    const o = { ...f, text: [f.text, ek].filter(Boolean).join(' '), page: f.page || sayfa || '' };
+    if (!bag.q) ls.koy('iktibas-taslak', o.text ? o : {});
+    alintiFormu(bag.q, o);
+  };
+  const c = tuval(img, aci), kucukResim = tuval(c, 0, 900).toDataURL('image/jpeg', .8);
+  sayfaAc({ baslik: 'Sayfa okunuyor', sol: 'Kapat', tam: true, govde: `<div class="okuma"><img class="foto" alt="Çektiğin sayfa" src="${kucukResim}"><progress max="1" aria-label="Okuma ilerlemesi"></progress><p id="durum" aria-live="polite">Okuyucu hazırlanıyor</p><p class="dip">Fotoğraf cihazında okunuyor, hiçbir yere gönderilmiyor. İlk seferde okuyucu iner (yaklaşık 6 MB).</p></div>` });
+  kapaninca = () => { iptal = true; };
+  if (bag.q) kirli = () => true;
+  const pr = $('progress', ic), durum = $('#durum');
+  let r;
+  try { r = await sayfayiOku(c, p => { if (!iptal && pr.isConnected) { pr.value = p; if (durum.textContent !== 'Yazılar okunuyor') durum.textContent = 'Yazılar okunuyor'; } }); }
+  catch (e) { console.error(e); r = { hata: 1, cumleler: [] }; }
+  if (iptal || !pr.isConnected) return;
+  const L = r.cumleler, sec = new Set(L.flatMap((x, i) => x.isaretli ? [i] : [])), isaretli = sec.size > 0;
+  const dondur = `<button class="duz" type="button" id="don" aria-label="Fotoğrafı döndür ve yeniden oku">${ikon('dondur')}</button>`;
+  if (!L.length) {
+    sayfaAc({ baslik: 'Sayfa okunamadı', sag: dondur, tam: true, govde: `<div class="okuma"><img class="foto" alt="Çektiğin sayfa" src="${kucukResim}"><p>${r.hata ? 'Okuyucu açılamadı. İlk kullanımda internet bağlantısı gerekir.' : 'Yazı bulunamadı. Sayfa yan duruyorsa döndür ya da ışıklı bir yerde, daha yakından çek.'}</p><button class="btn ana" type="button" id="yine">${r.hata ? 'Yeniden dene' : 'Yeniden çek'}</button><button class="btn" type="button" id="elle">Elle yaz</button></div>` });
+    $('#yine').onclick = () => r.hata ? fotoOku(img, aci, bag) : fotoSec('kamera', bag);
+    $('#elle').onclick = () => forma('', '');
+  } else {
+    const supheli = L.some(x => x.kelimeler.some(k => !k.emin));
+    sayfaAc({
+      baslik: 'Cümleleri seç', sag: dondur, tam: true,
+      govde: `<p class="ipucu">${isaretli ? 'Fosforlu kalemle çizdiğin yerler seçili geldi. ' : ''}Almak istediğin cümlelere dokun.${supheli ? ' Altı noktalı kelimeler yanlış okunmuş olabilir; sonraki adımda düzeltebilirsin.' : ''}</p>
+<div class="cumleler">${L.map((x, i) => `<button type="button" class="cumle" data-i="${i}" aria-pressed="${sec.has(i)}">${x.kelimeler.map(k => k.emin ? esc(k.t) : `<i>${esc(k.t)}</i>`).join(' ')}</button>`).join(' ')}</div>`,
+      alt: `<button class="btn ana" type="button" id="al"></button>`
+    });
+    const yaz = () => { $('#al').disabled = !sec.size; $('#al').textContent = sec.size ? `${sec.size} cümleyi al` : 'Cümle seç'; };
+    yaz();
+    $('.cumleler', ic).onclick = e => { const b = e.target.closest('.cumle'); if (!b) return; const i = +b.dataset.i; sec.has(i) ? sec.delete(i) : sec.add(i); b.setAttribute('aria-pressed', sec.has(i)); yaz(); };
+    $('#al').onclick = () => forma([...sec].sort((a, b) => a - b).map(i => L[i].kelimeler.map(k => k.t).join(' ')).join(' '), r.sayfa);
+  }
+  if (bag.q) kirli = () => true;
+  $('#don').onclick = () => fotoOku(img, (aci + 90) % 360, bag);
+}
+
+// ---------- Kitap düzenleme ----------
+function kitapFormu() {
+  const eski = kitap, x = kitaplar().find(k => k.ad === eski);
+  sayfaAc({ baslik: 'Kitabı düzenle', sol: 'Vazgeç', sag: KAYDET, govde: `<form id="form"><div class="alanlar">${alan('b1', 'Kitap', eski, 'required')}${alan('b2', 'Yazar', x.yazar)}</div><p class="dip">Bu kitaptaki bütün alıntı ve kelimelerde değişir.</p></form>` });
+  kirli = degisti();
+  $('#form').onsubmit = async e => {
+    e.preventDefault(); const ad = $('#b1').value.trim(), yz = $('#b2').value.trim(); if (!ad) return;
+    const q = veri.alinti.filter(a => a.book === eski).map(a => ({ ...a, book: ad, author: yz })), w = veri.kelime.filter(a => a.book === eski).map(a => ({ ...a, book: ad }));
+    if (await dene(async () => { if (q.length) await koy('alinti', ...q); if (w.length) await koy('kelime', ...w); kapakTasi(eski, ad); })) {
+      const s = ls.al('iktibas-son'); if (s.book === eski) ls.koy('iktibas-son', { book: ad, author: yz });
+      kitap = ad; kapat(true); bildirim('Kitap güncellendi');
+    }
+  };
+}
+
+// ---------- Yedek ----------
+async function yukle(metin) {
+  let s; try { s = await yedekYukle(metin); } catch { bildirim('Bu yedek okunamadı. Metnin tamamını aldığından emin ol.'); return false; }
+  ciz(); bildirim(s[0] + s[1] ? `${s[0]} alıntı ve ${s[1]} kelime yüklendi` : 'Bu yedekteki her şey zaten kayıtlı'); return true;
+}
+$('#yedekDosya').onchange = async e => { const d = e.target.files[0]; e.target.value = ''; if (d) yukle(await d.text()); };
+function yedekIndir() {
+  const ad = `iktibas-yedek-${new Date().toLocaleDateString('sv')}.json`, a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([yedek()], { type: 'application/json' })); a.download = ad; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000); bildirim('Yedek indirildi');
+}
+function yedekYapistir() {
+  sayfaAc({ baslik: 'Yedeği yapıştır', sol: 'Vazgeç', sag: '<button class="duz kalin" type="submit" form="form">Yükle</button>', govde: `<form id="form"><div class="kutu"><textarea class="alan" id="y1" style="min-height:160px;max-height:40dvh" aria-label="Yedek metni" placeholder="Kopyaladığın yedeği buraya yapıştır"></textarea></div></form>` });
+  $('#form').onsubmit = async e => { e.preventDefault(); if (await yukle($('#y1').value)) kapat(true); };
+}
+function hepsiMetin() {
+  let t = '';
+  for (const k of kitaplar().filter(x => x.n)) t += `## ${k.ad || 'Kitap belirtilmedi'}${k.yazar ? ' — ' + k.yazar : ''}\n\n` + veri.alinti.filter(q => (q.book || '') === k.ad).sort(sirala.sayfa).map(q => `“${q.text}”${q.page ? ` (s. ${q.page})` : ''}${q.tags?.length ? '\n' + q.tags.map(x => '#' + x).join(' ') : ''}${q.note ? '\nNot: ' + q.note : ''}`).join('\n\n') + '\n\n\n';
+  if (veri.kelime.length) t += '## Sözlük\n\n' + [...veri.kelime].sort((a, b) => kiyas(a.word, b.word)).map(w => `${w.word}${w.origin ? ` [${w.origin}]` : ''}\n` + [...(w.kubbealti || []), ...(w.tdk || []), ...(w.general || [])].map((m, i) => `  ${i + 1}. ${m}`).join('\n')).join('\n\n');
+  t ? kopyala(t.trim(), 'Hepsi kopyalandı') : bildirim('Henüz kayıt yok');
+}
+
+// ---------- Olaylar ----------
+const IS = { cek: () => fotoSec('kamera', {}), yaz: () => alintiFormu(), kelimeEkle, geri: () => history.back(), kitapDuzen: kitapFormu, yedekIndir, yedekSec: () => $('#yedekDosya').click(), yedekYapistir, metin: hepsiMetin, ayarlar, araAc: () => { sz.ac = true; ciz(); scrollTo(0, 0); $('#ara').focus(); }, araKapat: () => { sz.ac = false; sz.q = ''; ciz(); }, yeniEbru: () => { yeniKapak(kitap); ciz(); } };
+dlg.addEventListener('click', e => { const b = e.target.closest('[data-is]'); if (b) IS[b.dataset.is](); });
+ekran.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.alinti) alintiAc(d.alinti);
+  else if (d.kelime) kelimeAc(d.kelime);
+  else if (d.yeni) kelimeEkle(d.yeni);
+  else if (d.fav) { const q = veri.alinti.find(x => x.id === d.fav); koy('alinti', { ...q, fav: !q.fav }).then(() => { b.setAttribute('aria-pressed', !q.fav); if (sz.cip === '*' || !$('[data-cip="*"]')) ciz(); }, () => bildirim('Kaydedilemedi')); }
+  else if (d.cip !== undefined) { sz.cip = d.cip; ekran.querySelectorAll('.cip[data-cip]').forEach(x => x.setAttribute('aria-pressed', x === b)); listele(alintiListesi()); }
+  else if (d.kitap !== undefined) { kitap = d.kitap; history.pushState({ kitap: 1 }, ''); gec(() => { ciz(); scrollTo(0, 0); }, kitap); }
+  else if (d.is) IS[d.is]();
+});
+ekran.addEventListener('submit', e => { // Enter: kayıtlıysa açar, değilse ekler
+  e.preventDefault(); if (sekme !== 'sozluk') return; const w = temizKelime(sz.wq), k = kelimeKaydi(w);
+  if (k) kelimeAc(k.id); else if (w.length > 1) kelimeEkle(w);
+});
+ekran.addEventListener('input', e => {
+  if (e.target.id === 'ara') { sz.q = e.target.value; listele(alintiListesi()); }
+  if (e.target.id === 'kara') { sz.wq = e.target.value; listele(sozlukSonuc()); }
+  if (e.target.id === 'sira') { sz.sira = e.target.value; listele(alintiListesi()); }
+});
+$('#nav').addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]');
+  if (t) { const k = kitap !== null; sekme = t.dataset.tab; kitap = null; sz.ac = false; sz.q = ''; if (k) history.back(); ciz(); scrollTo(0, 0); }
+  else if (e.target.closest('#ekle')) sekme === 'sozluk' ? kelimeEkle() : kitap ? alintiFormu(null, { ...ls.al('iktibas-taslak'), book: kitap, author: kitaplar().find(k => k.ad === kitap)?.yazar || '' }) : alintiFormu();
+});
+
+camla($('.tabbar')); camla($('#ekle'));
+if (history.state) history.replaceState(null, '');
+try { await ac(); ciz(); eksikleriTamamla(); }
+catch (e) { console.error(e); ekran.innerHTML = bos('Kayıtlar açılamadı', 'Tarayıcın gizli modda olabilir. Uygulamayı normal bir pencerede yeniden aç.'); }
+if ('serviceWorker' in navigator && !new URLSearchParams(location.search).has('test')) navigator.serviceWorker.register('sw.js').catch(() => {});
