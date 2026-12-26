@@ -211,6 +211,7 @@ h2.bolum{font:500 1.75rem/1.2 var(--serif);letter-spacing:-.025em;margin:36px 0 
 .kitapAc svg{width:20px;height:20px;transition:rotate .25s var(--ease)}.kitapAc[aria-expanded=true] svg{rotate:180deg}
 .kitapL{--cam:color-mix(in srgb,var(--z) 30%,transparent);position:absolute;inset:calc(100% + 10px) 0 auto;z-index:5;padding:20px 14px 12px;border-radius:34px;scroll-margin:14px;animation:acil .34s var(--ease);-webkit-backdrop-filter:blur(12px) saturate(1.7);backdrop-filter:blur(12px) saturate(1.7)}
 @keyframes acil{from{opacity:0;transform:translateY(-8px) scale(.98)}}
+.saydam .kitapL{background:light-dark(rgb(255 255 255/.3),rgb(255 255 255/.07))}
 .rafS{display:flex;justify-content:center;gap:6px}
 .rafS button{flex:0 1 33.33%;min-width:0;display:flex;flex-direction:column;align-items:center;gap:12px;padding:2px 2px 8px;text-align:center;border-radius:18px;transition:scale .18s var(--ease)}
 .kitapL button:active{scale:.95}
@@ -221,12 +222,22 @@ h2.bolum{font:500 1.75rem/1.2 var(--serif);letter-spacing:-.025em;margin:36px 0 
 .rafS [aria-pressed=true] .kapak{outline:3px solid var(--yazi);outline-offset:3px}
 .kitapsiz{display:block;margin:8px auto 0;min-height:44px;padding:0 24px;border-radius:22px;font-weight:600;font-size:.9375rem;background:color-mix(in srgb,var(--yazi) 7%,transparent);transition:scale .18s var(--ease)}
 .kitapsiz[aria-pressed=true]{background:color-mix(in srgb,var(--yazi) 15%,transparent)}
-/* Ekleme sayfası kitabının rengini giyer */
-.kZemin{position:absolute;inset:0;z-index:-1;animation:solgun .55s both}
+/* Ekleme sayfası: kitapsızken yarı saydam cam, kitap seçilince onun rengi.
+   Bulanıklık dialog'da değil .bugu katmanında: yoksa içindeki cam raf arkadaki sayfayı göremez */
+dialog.ekleS{background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+dialog.saydam{--z:var(--zemin);--m:var(--yazi)}
+dialog.saydam::backdrop{background:rgb(0 0 0/.1)}
+.ekleS{--yazi2:color-mix(in srgb,var(--m) 82%,transparent)}
+.bugu,.kZemin{position:absolute;inset:0;z-index:-1}
+.bugu{background:color-mix(in srgb,var(--zemin) 78%,transparent);-webkit-backdrop-filter:blur(36px) saturate(1.8);backdrop-filter:blur(36px) saturate(1.8)}
+.saydam .kutu,.saydam #kf .ara{background:color-mix(in srgb,var(--zemin) 46%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--yazi) 7%,transparent)}
+/* Koyu temada simsiyah değil füme cam; alanlar bir ton açık */
+.bugu{background:light-dark(rgb(255 255 255/.78),rgb(30 31 37/.8))}
+.saydam .kutu,.saydam #kf .ara{background:light-dark(rgb(255 255 255/.46),rgb(255 255 255/.09))}
+.kZemin.belirir{animation:solgun .5s both}.kZemin.gider{animation:solgun .5s reverse both}
 @keyframes solgun{from{opacity:0}}
 .kZemin::after{content:"";position:absolute;inset:0;background:linear-gradient(color-mix(in srgb,var(--z) 86%,transparent),color-mix(in srgb,var(--z) 68%,transparent))}
-dialog.giyinik{--yazi2:var(--m);background:var(--z)}
-.giyinik .btn.ana{background:var(--m);color:var(--z)}
+.ekleS .btn.ana{background:var(--m);color:var(--z)}
 /* Liste açıkken altında kalan alanlar soluklaşır: cam saydam kalır, isimler rahat okunur */
 .kitapS~*,.alanlar~*{transition:filter .28s,opacity .28s}
 .kitapS:has(.kitapL:not([hidden]))~*,.alanlar:has(.kitapL:not([hidden]))~*{filter:blur(2px);opacity:.5}
@@ -236,7 +247,7 @@ textarea.alan{resize:none;field-sizing:content;min-height:56px;line-height:1.5}
 textarea.metin{font:400 1.5rem/1.4 var(--serif);letter-spacing:-.015em;min-height:150px;max-height:44dvh;padding:10px 4px}
 .dip{font-size:.875rem;line-height:1.5;color:var(--yazi2);margin:16px 4px 0}
 .dip a{color:var(--civit-y)}
-.gb{font-size:.9375rem;font-weight:600;margin:28px 4px 10px}
+.gb{font-size:.9375rem;font-weight:600;margin:28px 4px 10px}.gb.ilk{margin-top:8px}
 .kaynak{display:block;width:100%;text-align:left;border-radius:24px;padding:20px;background:var(--z);color:var(--m)}
 .kaynak q{font:400 1.125rem/1.5 var(--serif);white-space:pre-line}
 .kaynak small{display:block;margin-top:10px;font-size:.875rem}
@@ -447,7 +458,7 @@ progress::-moz-progress-bar{background:var(--civit)}
 }
 @media (hover:hover){.cilt:hover .kapak{scale:1.03}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}.don::before{animation:none}}
-@media (prefers-reduced-transparency:reduce){:root{--cam:light-dark(#fff,#1c1d22)}.koyucam{--cam:#15161b}.ekle{--cam:#2f4bff}dialog{background:var(--zemin)}.kitapL{background:var(--z)}.cam,dialog,.derin .madde,#bildirim{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}.derin .madde,#bildirim{background:#15161b}}
+@media (prefers-reduced-transparency:reduce){:root{--cam:light-dark(#fff,#1c1d22)}.koyucam{--cam:#15161b}.ekle{--cam:#2f4bff}dialog{background:var(--zemin)}.kitapL,.saydam .kitapL{background:var(--z)}.bugu{background:var(--zemin);-webkit-backdrop-filter:none!important;backdrop-filter:none!important}.cam,dialog,.derin .madde,#bildirim{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}.derin .madde,#bildirim{background:#15161b}}
 @media (prefers-contrast:more){:root{--yazi2:var(--yazi);--cam:light-dark(#fff,#111)}.koyucam{--cam:#111}}
 /* light-dark() bilmeyen tarayıcılar (iOS 17.5 öncesi): aynı değerler, araçla üretildi */
 @supports not (color:light-dark(#000,#fff)){
