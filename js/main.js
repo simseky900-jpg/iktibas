@@ -8,7 +8,7 @@ import { BOYA, DERI } from './renk.js';
 import { gorselYap } from './gorsel.js';
 import { camla } from './cam.js';
 
-const SURUM = '10';
+const SURUM = '11';
 const $ = (s, k = document) => k.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const ikon = i => `<svg aria-hidden="true"><use href="#i-${i}"/></svg>`;
@@ -341,13 +341,23 @@ async function kelimeKutusu(el, ham, ctx, eklendi = () => {}, oto = false) {
 // ---------- Kitap alanı: elle yazılır ya da son üç kitaptan seçilir ----------
 let seciciKapat = () => false, yarimKelime = null;
 const kitapAlani = (id, deger, ek = '') => `<div class="kitapS"><label class="kutu"><span>Kitap</span><input class="alan" id="${id}" value="${esc(deger)}" autocomplete="off" ${ek}></label><button type="button" class="kitapAc" aria-label="Son kitaplardan seç" aria-expanded="false" aria-controls="${id}L">${ikon('asagi')}</button><div class="kitapL cam" id="${id}L" role="group" aria-label="Son kitaplar" hidden></div></div>`;
+// Ekleme sayfası seçili kitabın kapağını giyer; cam raf bu rengin üstünde yüzer
+function zeminGiy(ad) {
+  const k = kapak(ad && kitaplar().some(x => x.ad === ad) ? ad : ''), eski = [...ic.querySelectorAll('.kZemin')]; // yazılmakta olan ada kapak üretilmez
+  const im = stil(k) + k.t; if (eski.at(-1)?.dataset.im === im) return;
+  dlg.classList.add('renk', 'giyinik'); dlg.style.cssText = stil(k);
+  ic.insertAdjacentHTML('afterbegin', `<div class="kZemin" data-im="${esc(im)}" aria-hidden="true" ${eb(k)}></div>`);
+  const y = ic.firstElementChild; eski.at(-1)?.after(y); ebruSer(ic);
+  setTimeout(() => eski.forEach(x => x.remove()), 600);
+}
 function kitapSecici(id, secildi = () => {}) {
+  { const i = $('#' + id); zeminGiy(i.value.trim()); i.addEventListener('input', () => zeminGiy(i.value.trim())); }
   const inp = $('#' + id), kok = inp.closest('.kitapS'), ac = $('.kitapAc', kok), L = $('.kitapL', kok), son3 = kitaplar().filter(k => k.ad).slice(0, 3);
   if (!son3.length) { ac.hidden = true; return null; }
   const kapa = () => { if (L.hidden || !L.isConnected) return false; L.hidden = true; ac.setAttribute('aria-expanded', 'false'); return true; };
   const goster = suz => {
     const n = kucuk(inp.value.trim()), S = suz && n ? son3.filter(k => kucuk(k.ad).includes(n)) : son3; if (!S.length) return kapa();
-    L.innerHTML = S.map(k => { const kp = kapak(k.ad); return `<button type="button" data-n="${son3.indexOf(k)}" aria-pressed="${k.ad === inp.value.trim()}"><span class="minik ${kapakSinif(kp)}" aria-hidden="true" ${eb(kp)}></span><span><b>${esc(k.ad)}</b>${k.yazar ? `<small>${esc(k.yazar)}</small>` : ''}</span></button>`; }).join('') + (suz && n ? '' : `<button type="button" class="kitapsiz" data-n="-1" aria-pressed="${!n}">Kitapsız</button>`);
+    L.innerHTML = `<div class="rafS">${S.map(k => { const kp = kapak(k.ad); return `<button type="button" data-n="${son3.indexOf(k)}" aria-pressed="${k.ad === inp.value.trim()}"><span class="minik ${kapakSinif(kp)}" aria-hidden="true" ${eb(kp)}></span><span><b>${esc(k.ad)}</b>${k.yazar ? `<small>${esc(k.yazar)}</small>` : ''}</span></button>`; }).join('')}</div>` + (suz && n ? '' : `<button type="button" class="kitapsiz" data-n="-1" aria-pressed="${!n}">Kitapsız</button>`);
     ebruSer(L); L.hidden = false; ac.setAttribute('aria-expanded', 'true');
     setTimeout(() => !L.hidden && L.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), suz ? 0 : 280); // klavye açılırken liste ekranda kalsın
   };
@@ -357,14 +367,14 @@ function kitapSecici(id, secildi = () => {}) {
   inp.addEventListener('input', () => goster(true));
   kok.onkeydown = e => {
     if (e.key === 'Escape' && kapa()) { e.preventDefault(); e.stopPropagation(); ac.focus(); }
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    else if (['ArrowDown', 'ArrowUp'].includes(e.key) || (e.target !== inp && ['ArrowRight', 'ArrowLeft'].includes(e.key))) {
       e.preventDefault(); if (L.hidden) goster();
-      const B = [...L.querySelectorAll('button')], i = B.indexOf(document.activeElement); B[e.key === 'ArrowDown' ? Math.min(i + 1, B.length - 1) : Math.max(i - 1, 0)]?.focus();
+      const B = [...L.querySelectorAll('button')], i = B.indexOf(document.activeElement); B[['ArrowDown', 'ArrowRight'].includes(e.key) ? Math.min(i + 1, B.length - 1) : Math.max(i - 1, 0)]?.focus();
     }
   };
   L.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    const k = son3[b.dataset.n], once = inp.value.trim(); inp.value = k?.ad || ''; inp.blur(); kapa();
+    const k = son3[b.dataset.n], once = inp.value.trim(); inp.value = k?.ad || ''; inp.blur(); kapa(); zeminGiy(inp.value);
     if (inp.value !== once) secildi(k); $('#form', ic)?.oninput?.();
   };
   $('.sGov', ic).addEventListener('pointerdown', e => { if (!kok.contains(e.target)) kapa(); });
