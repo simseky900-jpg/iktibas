@@ -143,6 +143,8 @@ select.cip option{background:var(--zemin);color:var(--yazi)}
 .kbas .kapak{cursor:pointer}
 .kbas p{text-align:center;font-weight:500}
 ::view-transition-group(kapak){animation-duration:.45s;animation-timing-function:cubic-bezier(.32,.72,0,1)}
+.kEkle{max-width:420px;margin:20px auto 0}
+.kEkle .btn{background:var(--cam);color:#fff;padding:0 12px}.kEkle svg{width:20px;height:20px}
 h2.bolum{font:500 1.75rem/1.2 var(--serif);letter-spacing:-.025em;margin:36px 0 6px}
 
 /* Sözlük: üstte kitabının cildiyle günün kelimesi, altta kitabının renginde kartlar */
@@ -202,6 +204,25 @@ h2.bolum{font:500 1.75rem/1.2 var(--serif);letter-spacing:-.025em;margin:36px 0 
 .kutu:focus-within{outline:2px solid var(--civit-y)}
 .alan{display:block;width:100%;border:0;background:none;padding:0;min-height:28px;font-size:1.0625rem}
 .alan:focus{outline:none}
+/* Kitap seçici: son üç kitap, formun üstünde yüzen cam. Cihazın kendi listesi açılmaz. */
+.kitapS{grid-column:span 6;position:relative}
+.kitapS .kutu{padding-right:60px}
+.kitapAc{position:absolute;right:8px;top:8px;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;color:var(--yazi2)}
+.kitapAc svg{width:20px;height:20px;transition:rotate .25s var(--ease)}.kitapAc[aria-expanded=true] svg{rotate:180deg}
+.kitapL{--cam:light-dark(rgb(255 255 255/.34),rgb(40 42 50/.36));position:absolute;inset:calc(100% + 8px) 0 auto;z-index:5;display:grid;gap:2px;padding:8px;border-radius:28px;scroll-margin:14px;animation:acil .28s var(--ease);-webkit-backdrop-filter:blur(16px) saturate(1.7);backdrop-filter:blur(16px) saturate(1.7)}
+@keyframes acil{from{opacity:0;transform:translateY(-8px) scale(.98)}}
+.kitapL button{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:7px 14px 7px 10px;text-align:left;border-radius:20px}
+.kitapL button>span:last-child{min-width:0}
+.kitapL b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font:500 1.0625rem/1.25 var(--serif);overflow-wrap:anywhere}
+.kitapL small{display:block;margin-top:2px;font-size:.875rem;line-height:1.3}
+.kitapL .minik.kapak{width:40px;border-radius:2px 6px 6px 2px}
+.kitapL .kitapsiz{min-height:48px;padding-left:64px;font-weight:500}
+.kitapL [aria-pressed=true],.kitapL button:active{background:color-mix(in srgb,var(--yazi) 11%,transparent)}
+/* Liste açıkken altında kalan alanlar soluklaşır: cam saydam kalır, isimler rahat okunur */
+.kitapS~*,.alanlar~*{transition:filter .28s,opacity .28s}
+.kitapS:has(.kitapL:not([hidden]))~*,.alanlar:has(.kitapL:not([hidden]))~*{filter:blur(7px);opacity:.38}
+.turS{margin-bottom:14px}
+#kf .ara{font-size:1.25rem;background:color-mix(in srgb,var(--yazi) 6%,transparent)}#kf>.btn{width:100%;margin-top:14px}
 textarea.alan{resize:none;field-sizing:content;min-height:56px;line-height:1.5}
 textarea.metin{font:400 1.5rem/1.4 var(--serif);letter-spacing:-.015em;min-height:150px;max-height:44dvh;padding:10px 4px}
 .dip{font-size:.875rem;line-height:1.5;color:var(--yazi2);margin:16px 4px 0}
@@ -412,11 +433,12 @@ progress::-moz-progress-bar{background:var(--civit)}
   #tKapak .yaprak .etiket b{font-size:1.0625rem}#tKapak .yaprak .kelime b{font-size:1.75rem}#tKapak .yaprak .kelime .ar{font-size:3.75rem}#tKapak .yaprak .kelime .uzunAr{font-size:2.25rem}
   dialog.tasarim .serit{margin:0;padding:4px 4px 6px;flex-wrap:wrap}
   .buyuk,.cerceveli .buyuk{font-size:2.75rem}.buyuk.uzunca,.cerceveli .buyuk.uzunca{font-size:1.875rem}
+  .sGov:has(#kf){min-height:540px}
   #bildirim{bottom:28px}
 }
 @media (hover:hover){.cilt:hover .kapak{scale:1.03}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}.don::before{animation:none}}
-@media (prefers-reduced-transparency:reduce){:root{--cam:light-dark(#fff,#1c1d22)}.koyucam{--cam:#15161b}.ekle{--cam:#2f4bff}dialog{background:var(--zemin)}.cam,dialog,.derin .madde,#bildirim{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}.derin .madde,#bildirim{background:#15161b}}
+@media (prefers-reduced-transparency:reduce){:root{--cam:light-dark(#fff,#1c1d22)}.koyucam{--cam:#15161b}.ekle{--cam:#2f4bff}dialog{background:var(--zemin)}.kitapL{background:light-dark(#fff,#1c1d22)}.cam,dialog,.derin .madde,#bildirim{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}.derin .madde,#bildirim{background:#15161b}}
 @media (prefers-contrast:more){:root{--yazi2:var(--yazi);--cam:light-dark(#fff,#111)}.koyucam{--cam:#111}}
 /* light-dark() bilmeyen tarayıcılar (iOS 17.5 öncesi): aynı değerler, araçla üretildi */
 @supports not (color:light-dark(#000,#fff)){
